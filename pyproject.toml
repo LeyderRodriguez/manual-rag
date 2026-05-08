@@ -1,0 +1,7 @@
+[project]
+name = "manual-rag"
+version = "0.1.0"
+description = "RAG system for technical manuals - Nachi, Siemens, MindVision"
+readme = "README.md"
+requires-python = ">=3.12.13"
+dependencies = []

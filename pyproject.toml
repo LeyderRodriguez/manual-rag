@@ -5,3 +5,16 @@ description = "RAG system for technical manuals - Nachi, Siemens, MindVision"
 readme = "README.md"
 requires-python = ">=3.12.13"
 dependencies = []
+
+[dependency-groups]
+dev = [
+    "ruff>=0.15.12",
+]
+
+# RUFF CONFIGURATION
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]  # pycodestyle errors, pyflakes, isort

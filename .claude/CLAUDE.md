@@ -18,6 +18,15 @@ Two pipelines sharing the vector store as bridge:
 
 Each layer has an abstract contract — swap any component without breaking others.
 
+## Structure (tentative — evolves with development)
+
+- `src/ingestion/` — PDF extraction, chunking, embeddings
+- `src/query/` — retrieval and LLM generation
+- `src/storage/` — ChromaDB vector store
+- `src/core/` — abstract contracts shared across layers
+- `scripts/` — utilities and index generation
+- `main.py` — CLI entrypoint
+
 ## Guidelines
 
 - Code in English

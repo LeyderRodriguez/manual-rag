@@ -80,3 +80,29 @@ class BaseEmbedder(ABC):
     @abstractmethod
     def embed(self, chunk_result: ChunkResult) -> EmbeddingResult:
         raise NotImplementedError
+
+    @abstractmethod
+    def embed_query(self, query: str) -> list[float]:
+        raise NotImplementedError
+
+
+class BaseVectorStore(ABC):
+    @abstractmethod
+    def add(self, result: EmbeddingResult) -> int:
+        """Upsert embedded chunks. Returns number of chunks stored."""
+        raise NotImplementedError
+
+    @abstractmethod
+    def query(self, vector: list[float], k: int) -> list[Chunk]:
+        """Return top-k chunks by cosine similarity."""
+        raise NotImplementedError
+
+    @abstractmethod
+    def delete(self, source_id: str) -> None:
+        """Remove all chunks for a given source document."""
+        raise NotImplementedError
+
+    @abstractmethod
+    def count(self, source_id: str) -> int:
+        """Return number of stored chunks for source_id. 0 if not indexed."""
+        raise NotImplementedError

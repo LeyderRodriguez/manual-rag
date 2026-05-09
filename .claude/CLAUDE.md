@@ -31,7 +31,8 @@ Each layer has an abstract contract — swap any component without breaking othe
 
 - **PDF extraction**: `hybrid_a` — pymupdf primary, pdfplumber fallback on empty pages. See `scripts/eval_extractors.py` for full benchmark. Revisit `pymupdf4llm` (markdown output) when implementing the chunker.
 - **Chunking**: `RecursiveChunker` — paragraph-aware split (\\n\\n → \\n), 2000 chars max, merges short segments. See `scripts/eval_chunkers.py`. Revisit structure-aware (Strategy C) when header detection is improved.
-- **Embeddings**: `E5Embedder` — `intfloat/multilingual-e5-small`, 384 dims, requires "passage: "/"query: " prefixes. See `scripts/eval_embedders.py`. Move `sentence-transformers` from `eval` to `dependencies` when vectorstore is integrated.
+- **Embeddings**: `E5Embedder` — `intfloat/multilingual-e5-small`, 384 dims, requires "passage: "/"query: " prefixes. See `scripts/eval_embedders.py`.
+- **Vectorstore**: `ChromaStore` — ChromaDB persistent, single `manuals` collection, cosine distance, upsert by deterministic ID (`{source_stem}_chunk_{index}`). `IndexTracker` manages per-document hash + state in `storage/index.json`. See `docs/decisions/vectorstore.md`.
 - **`scripts/` naming**: `eval_` benchmarks · `gen_` artifact generators · `run_` pipeline runners
 
 ## Guidelines

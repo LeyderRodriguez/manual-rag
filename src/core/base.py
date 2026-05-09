@@ -86,6 +86,19 @@ class BaseEmbedder(ABC):
         raise NotImplementedError
 
 
+@dataclass
+class LLMResponse:
+    answer: str
+    sources: list[str]
+    model: str
+
+
+class BaseLLM(ABC):
+    @abstractmethod
+    def generate(self, question: str, chunks: list[Chunk]) -> LLMResponse:
+        raise NotImplementedError
+
+
 class BaseVectorStore(ABC):
     @abstractmethod
     def add(self, result: EmbeddingResult) -> int:

@@ -51,7 +51,7 @@ Unlike extraction, chunking, and embeddings, there is no quality metric to bench
 
 **ID scheme** — `{source_stem}_chunk_{chunk_index}` (e.g., `siemens_plc_s71200_manual_es_chunk_0042`). Stable across re-indexing runs; upsert updates in place without duplicates.
 
-**Versioning via `IndexTracker`** — separate `storage/index.json` stores `{source_id → hash, indexed_at, chunks, model}`. Hash is SHA-256 of `ExtractionResult.full_text` (not the PDF file), so PDF metadata changes do not trigger unnecessary re-indexing. Versioning logic in `scripts/run_pipeline.py`:
+**Versioning via `IndexTracker`** — separate `storage/index.json` stores `{source_id → hash, indexed_at, chunks, model}`. Hash is SHA-256 of `ExtractionResult.full_text` (not the PDF file), so PDF metadata changes do not trigger unnecessary re-indexing. Versioning logic in `scripts/run_ingest.py`:
 
 ```
 hash(extracted text) == stored hash  →  skip
@@ -68,11 +68,11 @@ source not in tracker               →  index and register
 
 ```bash
 # Ingest all PDFs from catalog
-PYTHONPATH=. uv run python scripts/run_pipeline.py
+PYTHONPATH=. uv run python scripts/run_ingest.py
 
 # Ingest a single PDF
-PYTHONPATH=. uv run python scripts/run_pipeline.py --pdf data/manuals/protocols/opcua/opcua_connection_guide_de.pdf
+PYTHONPATH=. uv run python scripts/run_ingest.py --pdf data/manuals/protocols/opcua/opcua_connection_guide_de.pdf
 
 # Ingest + query
-PYTHONPATH=. uv run python scripts/run_pipeline.py --query "Welchen Standard-Port verwendet der OPC UA Server?"
+PYTHONPATH=. uv run python scripts/run_ingest.py --query "Welchen Standard-Port verwendet der OPC UA Server?"
 ```

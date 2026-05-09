@@ -33,6 +33,7 @@ Each layer has an abstract contract — swap any component without breaking othe
 - **Chunking**: `RecursiveChunker` — paragraph-aware split (\\n\\n → \\n), 2000 chars max, merges short segments. See `scripts/eval_chunkers.py`. Revisit structure-aware (Strategy C) when header detection is improved.
 - **Embeddings**: `E5Embedder` — `intfloat/multilingual-e5-small`, 384 dims, requires "passage: "/"query: " prefixes. See `scripts/eval_embedders.py`.
 - **Vectorstore**: `ChromaStore` — ChromaDB persistent, single `manuals` collection, cosine distance, upsert by deterministic ID (`{source_stem}_chunk_{index}`). `IndexTracker` manages per-document hash + state in `storage/index.json`. See `docs/decisions/vectorstore.md`.
+- **LLM**: `GroqLLM` — `llama-3.3-70b-versatile` via Groq API. Responds in the question's language. Swap model via `GROQ_MODEL` env var. See `docs/decisions/llm_model.md`.
 - **`scripts/` naming**: `eval_` benchmarks · `gen_` artifact generators · `run_` pipeline runners
 
 ## Guidelines

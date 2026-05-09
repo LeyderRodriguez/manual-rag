@@ -57,3 +57,26 @@ class BaseChunker(ABC):
     @abstractmethod
     def chunk(self, result: ExtractionResult) -> ChunkResult:
         raise NotImplementedError
+
+
+@dataclass
+class EmbeddedChunk:
+    chunk: Chunk
+    vector: list[float]
+
+
+@dataclass
+class EmbeddingResult:
+    source_path: Path
+    model_name: str
+    embedded_chunks: list[EmbeddedChunk] = field(default_factory=list)
+
+    @property
+    def total(self) -> int:
+        return len(self.embedded_chunks)
+
+
+class BaseEmbedder(ABC):
+    @abstractmethod
+    def embed(self, chunk_result: ChunkResult) -> EmbeddingResult:
+        raise NotImplementedError

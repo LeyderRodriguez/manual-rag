@@ -11,6 +11,9 @@ __pycache__/
 .env
 .envrc
 
+# Data / Local Manuals
+data/
+
 # Testing & linting
 .pytest_cache/
 .coverage

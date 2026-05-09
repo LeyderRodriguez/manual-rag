@@ -27,6 +27,11 @@ Each layer has an abstract contract — swap any component without breaking othe
 - `scripts/` — utilities and index generation
 - `main.py` — CLI entrypoint
 
+## Stack decisions
+
+- **PDF extraction**: `hybrid_a` — pymupdf primary, pdfplumber fallback on empty pages. See `scripts/eval_extractors.py` for full benchmark. Revisit `pymupdf4llm` (markdown output) when implementing the chunker.
+- **`scripts/` naming**: `eval_` benchmarks · `gen_` artifact generators · `run_` pipeline runners
+
 ## Guidelines
 
 - Code in English

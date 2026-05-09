@@ -30,3 +30,30 @@ class BaseExtractor(ABC):
     @abstractmethod
     def extract(self, pdf_path: Path) -> ExtractionResult:
         raise NotImplementedError
+
+
+@dataclass
+class Chunk:
+    text: str
+    page_start: int
+    page_end: int
+    source_path: Path
+    chunk_index: int
+    metadata: dict = field(default_factory=dict)
+
+    @property
+    def char_count(self) -> int:
+        return len(self.text)
+
+
+@dataclass
+class ChunkResult:
+    source_path: Path
+    total_chunks: int
+    chunks: list[Chunk] = field(default_factory=list)
+
+
+class BaseChunker(ABC):
+    @abstractmethod
+    def chunk(self, result: ExtractionResult) -> ChunkResult:
+        raise NotImplementedError

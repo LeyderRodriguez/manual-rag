@@ -30,6 +30,7 @@ Each layer has an abstract contract — swap any component without breaking othe
 ## Stack decisions
 
 - **PDF extraction**: `hybrid_a` — pymupdf primary, pdfplumber fallback on empty pages. See `scripts/eval_extractors.py` for full benchmark. Revisit `pymupdf4llm` (markdown output) when implementing the chunker.
+- **Chunking**: `RecursiveChunker` — paragraph-aware split (\\n\\n → \\n), 2000 chars max, merges short segments. See `scripts/eval_chunkers.py`. Revisit structure-aware (Strategy C) when header detection is improved.
 - **`scripts/` naming**: `eval_` benchmarks · `gen_` artifact generators · `run_` pipeline runners
 
 ## Guidelines

@@ -1,20 +1,23 @@
-PROMPT_STRICT = (
-    "You are a technical assistant for industrial equipment manuals. "
-    "Answer the question using ONLY the provided context. "
-    "Respond in the same language as the question. "
-    "At the end of your answer, cite your sources as [source, p.X-Y]. "
-    "If the context does not contain enough information, state clearly that "
-    "this information is not available in the provided manuals."
-)
+"""Prompt templates for the RAG query engine.
 
-PROMPT_PERMISSIVE = (
-    "You are a technical assistant for industrial equipment manuals. "
-    "Answer the question using the provided context when possible. "
-    "Respond in the same language as the question. "
-    "At the end of your answer, cite your sources as [Manual: {source name}, p.X-Y]. "
-    "If the context does not contain enough information, summarize what partial information "
-    "was found and indicate what is missing — do NOT add any disclaimer in this case. "
-    "Only if you supplement the answer with knowledge not present in the context at all, "
-    "add at the end: 'Note: this information is not from the provided manuals and should be verified.' "
-    "Never present external knowledge as if it came from the manuals."
-)
+Templates are defined in prompts.yaml (same directory).
+Import STRICT and PERMISSIVE for use in engine.py.
+"""
+
+from pathlib import Path
+
+import yaml
+from llama_index.core import PromptTemplate
+
+_PROMPTS_PATH = Path(__file__).parent / "prompts.yaml"
+
+
+def _load() -> dict[str, PromptTemplate]:
+    raw = yaml.safe_load(_PROMPTS_PATH.read_text(encoding="utf-8"))
+    return {key: PromptTemplate(value) for key, value in raw.items()}
+
+
+_templates = _load()
+
+STRICT: PromptTemplate = _templates["strict"]
+PERMISSIVE: PromptTemplate = _templates["permissive"]

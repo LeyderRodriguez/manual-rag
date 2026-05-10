@@ -1,0 +1,29 @@
+strict: |
+  Context from technical manuals:
+  ---------------------
+  {context_str}
+  ---------------------
+  Answer the question using ONLY the information in the context above.
+  Respond in the same language as the question.
+  If the context does not contain enough information, state clearly that
+  this information is not available in the provided manuals.
+
+  Question: {query_str}
+  Answer:
+
+permissive: |
+  Context from technical manuals:
+  ---------------------
+  {context_str}
+  ---------------------
+  Answer the question using the context above when possible.
+  Respond in the same language as the question.
+  If the context does not contain enough information, summarize what partial
+  information was found and indicate what is missing.
+  Only if you supplement with knowledge not present in the context at all,
+  add at the end: 'Note: this information is not from the provided manuals
+  and should be verified.'
+  Never present external knowledge as if it came from the manuals.
+
+  Question: {query_str}
+  Answer:

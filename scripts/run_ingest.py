@@ -8,16 +8,8 @@ Usage:
 """
 
 import argparse
-import os
-from pathlib import Path
 
-from dotenv import load_dotenv
-
-load_dotenv()
-
-STORAGE_PATH = Path(os.getenv("STORAGE_PATH", "storage"))
-CATALOG_PATH = Path("data/_metadata/index.json")
-MANUALS_BASE = Path("data/manuals")
+from src.services.rag_service import RAGService
 
 
 def main() -> None:
@@ -29,19 +21,11 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    from src.ingestion.pipeline import ingest_catalog
-
     print("Starting ingestion...\n")
-    results = ingest_catalog(
-        catalog_path=CATALOG_PATH,
-        manuals_base=MANUALS_BASE,
-        storage_path=STORAGE_PATH,
-        reset=args.reset,
-    )
+    result = RAGService().ingest(reset=args.reset)
 
-    print(f"\nDone. {len(results)} documents indexed.")
-    total_chunks = sum(results.values())
-    print(f"Total chunks: {total_chunks}")
+    print(f"\nDone. {result.document_count} documents indexed.")
+    print(f"Total chunks: {result.total_chunks}")
 
 
 if __name__ == "__main__":

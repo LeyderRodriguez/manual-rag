@@ -54,13 +54,13 @@ def check_hit(nodes, expected_page: int) -> bool:
 
 def run_eval(k: int, run_llm: bool, qa_set: list[dict]) -> None:
     from llama_index.core.retrievers import VectorIndexRetriever
-    from src.storage.store import get_index
+    from src.infrastructure.storage.store import get_index
 
     index = get_index(STORAGE_PATH)
     retriever = VectorIndexRetriever(index=index, similarity_top_k=k)
     llm_engine = None
     if run_llm:
-        from src.query.engine import build_query_engine
+        from src.infrastructure.query.engine import build_query_engine
         llm_engine = build_query_engine(index, k=k)
 
     results: list[EvalResult] = []

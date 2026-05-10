@@ -16,7 +16,8 @@ Requires vectorstore populated first:
     PYTHONPATH=. uv run python scripts/run_ingest.py
 
 Usage:
-    PYTHONPATH=. uv run --group eval python scripts/eval_answers.py
+    PYTHONPATH=. uv run --group eval python scripts/eval_answers.py --smoke   # 1 question, saves quota
+    PYTHONPATH=. uv run --group eval python scripts/eval_answers.py            # full 6-question set
     PYTHONPATH=. uv run --group eval python scripts/eval_answers.py --k 5
     PYTHONPATH=. uv run --group eval python scripts/eval_answers.py --ragas-model qwen/qwen3-32b
 """
@@ -35,8 +36,11 @@ STORAGE_PATH = Path(os.getenv("STORAGE_PATH", "storage"))
 QA_SET_PATH = Path("data/eval/qa_set.json")
 GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 
-# Representative subset: one per language (EN, ES, DE) + cross-lingual + edge cases
-EVAL_IDS = {"N1", "S1", "S3", "M1", "O1", "SC1"}
+# Full eval set — one per language (EN, ES, DE) + cross-lingual + edge cases
+EVAL_IDS_FULL = {"N1", "S1", "S3", "M1", "O1", "SC1"}
+
+# Smoke test: single clean question (EN, faith=1.0 baseline) — use with --smoke
+EVAL_IDS_SMOKE = {"SC1"}
 
 
 def _avg(values: list[float]) -> float:
@@ -56,6 +60,11 @@ def main() -> None:
         default="llama-3.3-70b-versatile",
         help="Groq model for RAGAS evaluation (default: llama-3.3-70b-versatile, separate rate limit bucket)",
     )
+    parser.add_argument(
+        "--smoke",
+        action="store_true",
+        help="Run smoke test with a single question only (saves API quota)",
+    )
     args = parser.parse_args()
 
     warnings.filterwarnings("ignore", category=DeprecationWarning)
@@ -64,12 +73,13 @@ def main() -> None:
     from ragas.llms import llm_factory
     from ragas.metrics.collections import ContextPrecision, ContextRecall, Faithfulness
 
-    from src.query.engine import build_query_engine
-    from src.storage.store import get_index
+    from src.infrastructure.query.engine import build_query_engine
+    from src.infrastructure.storage.store import get_index
 
+    eval_ids = EVAL_IDS_SMOKE if args.smoke else EVAL_IDS_FULL
     qa_set = [
         q for q in json.loads(QA_SET_PATH.read_text(encoding="utf-8"))
-        if q["id"] in EVAL_IDS
+        if q["id"] in eval_ids
     ]
     ragas_model = args.ragas_model
     print(f"Evaluating {len(qa_set)} questions  |  engine: {args.model}  |  ragas: {ragas_model}  |  k={args.k}\n")

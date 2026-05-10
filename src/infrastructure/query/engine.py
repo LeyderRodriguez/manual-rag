@@ -11,6 +11,7 @@ text so the LLM receives attributed context and can locate answers precisely.
 import os
 
 from llama_index.core import VectorStoreIndex
+from llama_index.core.postprocessor import SimilarityPostprocessor
 from llama_index.core.postprocessor.types import BaseNodePostprocessor
 from llama_index.core.query_engine import RetrieverQueryEngine
 from llama_index.core.response_synthesizers import get_response_synthesizer
@@ -19,7 +20,7 @@ from llama_index.core.schema import NodeWithScore, QueryBundle
 from llama_index.core.vector_stores.types import MetadataInfo, VectorStoreInfo
 from llama_index.llms.groq import Groq
 
-from src.query.prompts import PERMISSIVE, STRICT
+from src.infrastructure.query.prompts import PERMISSIVE, STRICT
 
 DEFAULT_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
 _TEMPERATURE = 0.1
@@ -84,6 +85,8 @@ class SourceAttributionPostprocessor(BaseNodePostprocessor):
             meta = node_with_score.node.metadata
             doc_id = meta.get("doc_id", "unknown")
             page = meta.get("source", "?")
+            # Preserve original text so callers (rag_service, RAGAS) get clean content
+            meta["_original_text"] = node_with_score.node.text
             node_with_score.node.text = (
                 f"[{i}] Source: {doc_id} | Page: {page}\n"
                 + node_with_score.node.text
@@ -124,5 +127,8 @@ def build_query_engine(
     return RetrieverQueryEngine(
         retriever=retriever,
         response_synthesizer=synthesizer,
-        node_postprocessors=[SourceAttributionPostprocessor()],
+        node_postprocessors=[
+            SimilarityPostprocessor(similarity_cutoff=0.4),
+            SourceAttributionPostprocessor(),
+        ],
     )

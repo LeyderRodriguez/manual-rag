@@ -95,8 +95,8 @@ def ingest_catalog(
         try:
             client.delete_collection(COLLECTION_NAME)
             print("  [RESET] ChromaDB collection deleted.")
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"  [RESET] Warning: could not delete collection: {e}")
         docstore_path.unlink(missing_ok=True)
         print("  [RESET] Docstore cleared.")
 
@@ -137,10 +137,15 @@ def ingest_catalog(
     print(f"\nIndexing {len(results)} documents...")
     nodes = pipeline.run(documents=all_docs, show_progress=False)
 
+    missing_doc_id = 0
     for node in nodes:
         doc_id = node.metadata.get("doc_id", "")
         if doc_id in results:
             results[doc_id] += 1
+        else:
+            missing_doc_id += 1
+    if missing_doc_id:
+        print(f"  [WARN] {missing_doc_id} chunks had no doc_id in metadata — not counted")
 
     for doc_id, count in results.items():
         print(f"  {doc_id}: {count} chunks")

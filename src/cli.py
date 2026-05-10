@@ -5,6 +5,7 @@ import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
+from llama_index.core.schema import QueryBundle
 
 load_dotenv()
 
@@ -22,20 +23,31 @@ def _print_header() -> None:
     print()
 
 
-def run(k: int = DEFAULT_K, show_chunks: bool = False, model: str | None = None, permissive: bool = False) -> None:
-    from src.ingestion.embeddings import E5Embedder
-    from src.query.llm import GroqLLM
-    from src.query.prompts import PROMPT_PERMISSIVE, PROMPT_STRICT
-    from src.query.retrieval import Retriever
-    from src.storage.vectorstore import ChromaStore
+def _format_sources(source_nodes: list) -> str:
+    seen: set = set()
+    parts = []
+    for node_with_score in source_nodes:
+        meta = node_with_score.node.metadata
+        doc = meta.get("doc_id", "?")
+        page = meta.get("source", "?")
+        key = (doc, str(page))
+        if key not in seen:
+            seen.add(key)
+            parts.append(f"[{doc}, p.{page}]")
+    return "  " + "\n  ".join(parts)
 
-    store = ChromaStore(STORAGE_PATH)
-    embedder = E5Embedder()
-    retriever = Retriever(store, embedder, k=k)
-    llm_kwargs: dict = {"system_prompt": PROMPT_PERMISSIVE if permissive else PROMPT_STRICT}
-    if model:
-        llm_kwargs["model"] = model
-    llm = GroqLLM(**llm_kwargs)
+
+def run(k: int = DEFAULT_K, show_chunks: bool = False, model: str | None = None, permissive: bool = False) -> None:
+    from src.query.engine import DEFAULT_MODEL, build_query_engine
+    from src.storage.store import get_index
+
+    index = get_index(STORAGE_PATH)
+    engine = build_query_engine(
+        index,
+        k=k,
+        permissive=permissive,
+        model=model or DEFAULT_MODEL,
+    )
 
     _print_header()
 
@@ -52,17 +64,28 @@ def run(k: int = DEFAULT_K, show_chunks: bool = False, model: str | None = None,
             print("Bye.")
             sys.exit(0)
 
-        chunks = retriever.retrieve(question)
-        if not chunks:
+        qb = QueryBundle(query_str=question)
+        if show_chunks:
+            nodes = engine.retrieve(qb)
+            if not nodes:
+                print("No relevant chunks found. Make sure the vectorstore is populated.\n")
+                continue
+            print(f"\nRetrieved {len(nodes)} chunks:")
+            for i, node_with_score in enumerate(nodes, 1):
+                meta = node_with_score.node.metadata
+                doc = meta.get("doc_id", "?")
+                page = meta.get("source", "?")
+                score = node_with_score.score or 0.0
+                preview = node_with_score.node.text[:120].replace("\n", " ")
+                print(f"  [{i}] {doc} p.{page}  (score={score:.3f})")
+                print(f"      {preview}…")
+            response = engine.synthesize(qb, nodes)
+        else:
+            response = engine.query(question)
+
+        if not response.source_nodes:
             print("No relevant chunks found. Make sure the vectorstore is populated.\n")
             continue
 
-        if show_chunks:
-            print(f"\nRetrieved {len(chunks)} chunks:")
-            for i, chunk in enumerate(chunks, 1):
-                preview = chunk.text[:120].replace("\n", " ")
-                print(f"  [{i}] {chunk.source_path.name} p.{chunk.page_start}-{chunk.page_end}")
-                print(f"      {preview}…")
-
-        response = llm.generate(question, chunks)
-        print(f"\n{response.answer}\n")
+        print(f"\n{response}\n")
+        print(f"Sources:\n{_format_sources(response.source_nodes)}\n")

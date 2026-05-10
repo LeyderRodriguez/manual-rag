@@ -13,6 +13,7 @@ Usage:
 """
 
 import argparse
+import json
 import os
 import time
 from dataclasses import dataclass
@@ -23,174 +24,11 @@ from dotenv import load_dotenv
 load_dotenv()
 
 STORAGE_PATH = Path(os.getenv("STORAGE_PATH", "storage"))
+QA_SET_PATH = Path("data/eval/qa_set.json")
 
-QA_SET = [
-    # --- Nachi (EN → EN) ---
-    {
-        "id": "N1",
-        "question": "What are the storage temperature limits for maintenance parts?",
-        "expected": "-10 to +50°C",
-        "expected_page": 18,
-        "source": "nachi",
-        "lang": "EN",
-    },
-    {
-        "id": "N2",
-        "question": "What are the storage humidity requirements for maintenance parts?",
-        "expected": "20 to 85% RH",
-        "expected_page": 18,
-        "source": "nachi",
-        "lang": "EN",
-    },
-    {
-        "id": "N3",
-        "question": "What fuse model is used for F2 on the Standard IO board (UM469)?",
-        "expected": "HM10",
-        "expected_page": 12,
-        "source": "nachi",
-        "lang": "EN",
-    },
-    {
-        "id": "N4",
-        "question": "How many persons must perform inspection operations, and what is each role?",
-        "expected": "2 or more — one operator, one monitor",
-        "expected_page": 5,
-        "source": "nachi",
-        "lang": "EN",
-    },
-    # --- Siemens (ES → ES) ---
-    {
-        "id": "S1",
-        "question": "¿Qué versiones de STEP 7 son compatibles con el S7-1200?",
-        "expected": "V13 Basic y Professional",
-        "expected_page": 3,
-        "source": "siemens",
-        "lang": "ES",
-    },
-    {
-        "id": "S2",
-        "question": "¿Qué versión de CPU S7-1200 se requiere para utilizar AS-i?",
-        "expected": "V4.0",
-        "expected_page": 596,
-        "source": "siemens",
-        "lang": "ES",
-    },
-    {
-        "id": "S3",
-        "question": "¿Cuál es la profundidad máxima de anidamiento de bloques desde un OB de ciclo en el S7-1200?",
-        "expected": "16",
-        "expected_page": 25,
-        "source": "siemens",
-        "lang": "ES",
-    },
-    {
-        "id": "S4",
-        "question": "¿Cuántos bloques en total puede contener un programa S7-1200?",
-        "expected": "1024 (OB + FB + FC + DB)",
-        "expected_page": 25,
-        "source": "siemens",
-        "lang": "ES",
-    },
-    {
-        "id": "S5",
-        "question": "¿Cuántos módulos de señales (SM) soporta la CPU 1214C?",
-        "expected": "8",
-        "expected_page": 1025,
-        "source": "siemens",
-        "lang": "ES",
-    },
-    {
-        "id": "S6",
-        "question": "¿Cuántos puertos PROFINET tiene la CPU 1215C?",
-        "expected": "2",
-        "expected_page": 531,
-        "source": "siemens",
-        "lang": "ES",
-    },
-    {
-        "id": "S7",
-        "question": "¿Cuántos mm de espacio libre se necesitan arriba y abajo del S7-1200 para refrigeración?",
-        "expected": "25 mm",
-        "expected_page": 50,
-        "source": "siemens",
-        "lang": "ES",
-    },
-    {
-        "id": "S8",
-        "question": "¿En cuánto se reduce la temperatura ambiente máxima al montar el S7-1200 en vertical?",
-        "expected": "10°C",
-        "expected_page": 50,
-        "source": "siemens",
-        "lang": "ES",
-    },
-    # --- Siemens cross-lingual (ES doc → EN question) ---
-    {
-        "id": "SC1",
-        "question": "How many signal modules can the CPU 1214C accommodate?",
-        "expected": "8",
-        "expected_page": 1025,
-        "source": "siemens",
-        "lang": "EN→ES",
-    },
-    # --- MindVision (EN → EN) ---
-    {
-        "id": "M1",
-        "question": "What is the parameter range for contrast adjustment?",
-        "expected": "-50 to 150, default 0",
-        "expected_page": 106,
-        "source": "mindvision",
-        "lang": "EN",
-    },
-    {
-        "id": "M2",
-        "question": "What does DeviceManager.update_device_list() return?",
-        "expected": "Number of enumerated devices (dev_num)",
-        "expected_page": 13,
-        "source": "mindvision",
-        "lang": "EN",
-    },
-    {
-        "id": "M3",
-        "question": "What is the maximum number of stream channels for GigE cameras?",
-        "expected": "1",
-        "expected_page": 17,
-        "source": "mindvision",
-        "lang": "EN",
-    },
-    # --- OPC UA (DE → DE) ---
-    {
-        "id": "O1",
-        "question": "Welchen Standard-Port verwendet der OPC UA Server des Nachi-Controllers?",
-        "expected": "16664",
-        "expected_page": 8,
-        "source": "opcua",
-        "lang": "DE",
-    },
-    {
-        "id": "O2",
-        "question": "Wie viele Digital-Inputs stellt die OPC UA Schnittstelle bereit?",
-        "expected": "2048",
-        "expected_page": 8,
-        "source": "opcua",
-        "lang": "DE",
-    },
-    {
-        "id": "O3",
-        "question": "Wie viele Integer-Variablen gibt es und in welchem Adressbereich?",
-        "expected": "50, V201% bis V250%",
-        "expected_page": 9,
-        "source": "opcua",
-        "lang": "DE",
-    },
-    {
-        "id": "O4",
-        "question": "Welcher Ethernet-Port des Nachi-Controllers ist immer rechts positioniert?",
-        "expected": "Port 1",
-        "expected_page": 5,
-        "source": "opcua",
-        "lang": "DE",
-    },
-]
+
+def _load_qa_set(path: Path) -> list[dict]:
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 @dataclass
@@ -204,46 +42,55 @@ class EvalResult:
     latency: float
 
 
-def check_hit(chunks, expected_page: int) -> bool:
-    return any(c.page_start <= expected_page <= c.page_end for c in chunks)
+def check_hit(nodes, expected_page: int) -> bool:
+    for node in nodes:
+        try:
+            if int(node.metadata.get("source", -1)) == expected_page:
+                return True
+        except (ValueError, TypeError):
+            pass
+    return False
 
 
-def run_eval(k: int, run_llm: bool) -> None:
-    from src.ingestion.embeddings import E5Embedder
-    from src.query.llm import GroqLLM
-    from src.query.retrieval import Retriever
-    from src.storage.vectorstore import ChromaStore
+def run_eval(k: int, run_llm: bool, qa_set: list[dict]) -> None:
+    from llama_index.core.retrievers import VectorIndexRetriever
+    from src.storage.store import get_index
 
-    store = ChromaStore(STORAGE_PATH)
-    embedder = E5Embedder()
-    retriever = Retriever(store, embedder, k=k)
-    llm = GroqLLM() if run_llm else None
+    index = get_index(STORAGE_PATH)
+    retriever = VectorIndexRetriever(index=index, similarity_top_k=k)
+    llm_engine = None
+    if run_llm:
+        from src.query.engine import build_query_engine
+        llm_engine = build_query_engine(index, k=k)
 
     results: list[EvalResult] = []
     sep = "=" * 80
 
-    for qa in QA_SET:
+    for qa in qa_set:
         print(f"\n{sep}")
         print(f"[{qa['id']}]  [{qa['lang']}]  {qa['question']}")
         print(f"Expected: {qa['expected']}  (p.{qa['expected_page']})")
 
-        chunks = retriever.retrieve(qa["question"])
-        hit = check_hit(chunks, qa["expected_page"])
+        nodes = retriever.retrieve(qa["question"])
+        hit = check_hit(nodes, qa["expected_page"])
 
         print(f"\nRetrieved chunks (k={k})  Hit@{k}: {'✓' if hit else '✗'}")
-        for i, chunk in enumerate(chunks, 1):
-            marker = " ◀" if qa["expected_page"] in range(chunk.page_start, chunk.page_end + 1) else ""
-            preview = chunk.text[:100].replace("\n", " ")
-            print(f"  [{i}] {chunk.source_path.name} p.{chunk.page_start}-{chunk.page_end}{marker}")
+        for i, node in enumerate(nodes, 1):
+            meta = node.metadata
+            page = meta.get("source", "?")
+            doc = meta.get("doc_id", meta.get("file_path", "?"))
+            marker = " ◀" if str(qa["expected_page"]) == str(page) else ""
+            preview = node.text[:100].replace("\n", " ")
+            print(f"  [{i}] {doc} p.{page}{marker}")
             print(f"      {preview}…")
 
         answer = ""
         latency = 0.0
-        if run_llm and llm:
+        if run_llm and llm_engine:
             t0 = time.perf_counter()
-            response = llm.generate(qa["question"], chunks)
+            response = llm_engine.query(qa["question"])
             latency = time.perf_counter() - t0
-            answer = response.answer
+            answer = str(response)
             print(f"\nAnswer ({latency:.1f}s):\n{answer}")
         else:
             print("\n[LLM skipped — use without --no-llm to generate answers]")
@@ -260,10 +107,10 @@ def run_eval(k: int, run_llm: bool) -> None:
             )
         )
 
-    _print_summary(results, k, run_llm)
+    _print_summary(results, k, run_llm, qa_set)
 
 
-def _print_summary(results: list[EvalResult], k: int, run_llm: bool) -> None:
+def _print_summary(results: list[EvalResult], k: int, run_llm: bool, qa_set: list[dict] | None = None) -> None:
     sep = "=" * 80
     print(f"\n{sep}")
     print(f"SUMMARY  (k={k})")
@@ -302,7 +149,8 @@ def main() -> None:
     parser.add_argument("--no-llm", action="store_true", help="Skip LLM generation, evaluate retrieval only")
     args = parser.parse_args()
 
-    run_eval(k=args.k, run_llm=not args.no_llm)
+    qa_set = _load_qa_set(QA_SET_PATH)
+    run_eval(k=args.k, run_llm=not args.no_llm, qa_set=qa_set)
 
 
 if __name__ == "__main__":

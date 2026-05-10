@@ -1,4 +1,4 @@
-"""Query the RAG system with a natural language question.
+"""Query the RAG system with a single natural language question.
 
 Requires the vectorstore to be populated first:
     PYTHONPATH=. uv run python scripts/run_ingest.py
@@ -7,6 +7,8 @@ Usage:
     PYTHONPATH=. uv run python scripts/run_query.py "your question here"
     PYTHONPATH=. uv run python scripts/run_query.py "your question" --k 5
     PYTHONPATH=. uv run python scripts/run_query.py "your question" --show-chunks
+    PYTHONPATH=. uv run python scripts/run_query.py "your question" --permissive
+    PYTHONPATH=. uv run python scripts/run_query.py "your question" --model llama-3.1-8b-instant
 """
 
 import argparse
@@ -14,6 +16,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
+from llama_index.core.schema import QueryBundle
 
 load_dotenv()
 
@@ -25,41 +28,60 @@ def main() -> None:
     parser.add_argument("question", help="Question to ask")
     parser.add_argument("--k", type=int, default=3, help="Number of chunks to retrieve (default: 3)")
     parser.add_argument("--show-chunks", action="store_true", help="Print retrieved chunks before the answer")
-    parser.add_argument("--model", default=None, help="Override Groq model (default: from GroqLLM)")
-    parser.add_argument("--permissive", action="store_true", help="Allow LLM to use its own knowledge when context is insufficient (with disclaimer)")
+    parser.add_argument("--model", default=None, help="Override Groq model (default: llama-3.3-70b-versatile)")
+    parser.add_argument("--permissive", action="store_true", help="Allow LLM to use its own knowledge when context is insufficient")
     args = parser.parse_args()
 
-    from src.ingestion.embeddings import E5Embedder
-    from src.query.llm import GroqLLM
-    from src.query.prompts import PROMPT_PERMISSIVE, PROMPT_STRICT
-    from src.query.retrieval import Retriever
-    from src.storage.vectorstore import ChromaStore
+    from src.query.engine import DEFAULT_MODEL, build_query_engine
+    from src.storage.store import get_index
 
-    store = ChromaStore(STORAGE_PATH)
-    embedder = E5Embedder()
-    retriever = Retriever(store, embedder, k=args.k)
-    llm_kwargs: dict = {"system_prompt": PROMPT_PERMISSIVE if args.permissive else PROMPT_STRICT}
-    if args.model:
-        llm_kwargs["model"] = args.model
-    llm = GroqLLM(**llm_kwargs)
+    index = get_index(STORAGE_PATH)
+    engine = build_query_engine(
+        index,
+        k=args.k,
+        permissive=args.permissive,
+        model=args.model or DEFAULT_MODEL,
+    )
 
-    chunks = retriever.retrieve(args.question)
+    qb = QueryBundle(query_str=args.question)
+    if args.show_chunks:
+        nodes = engine.retrieve(qb)
+        if not nodes:
+            print("No relevant chunks found. Make sure the vectorstore is populated.")
+            return
+        print(f"\nRetrieved {len(nodes)} chunks:")
+        for i, node_with_score in enumerate(nodes, 1):
+            meta = node_with_score.node.metadata
+            doc = meta.get("doc_id", "?")
+            page = meta.get("source", "?")
+            score = node_with_score.score or 0.0
+            preview = node_with_score.node.text[:150].replace("\n", " ")
+            print(f"  [{i}] {doc} p.{page}  (score={score:.3f})")
+            print(f"      {preview}…")
+        print()
+        response = engine.synthesize(qb, nodes)
+    else:
+        response = engine.query(args.question)
 
-    if not chunks:
+    if not response.source_nodes:
         print("No relevant chunks found. Make sure the vectorstore is populated.")
         return
 
-    if args.show_chunks:
-        print(f"\nRetrieved {len(chunks)} chunks:")
-        for i, chunk in enumerate(chunks, 1):
-            preview = chunk.text[:150].replace("\n", " ")
-            print(f"  [{i}] {chunk.source_path.name} p.{chunk.page_start}-{chunk.page_end}")
-            print(f"      {preview}…")
-        print()
+    print(f"\n{response}\n")
 
-    response = llm.generate(args.question, chunks)
-
-    print(f"\n{response.answer}\n")
+    sources = []
+    seen: set = set()
+    for node_with_score in response.source_nodes:
+        meta = node_with_score.node.metadata
+        doc = meta.get("doc_id", "?")
+        page = meta.get("source", "?")
+        key = (doc, str(page))
+        if key not in seen:
+            seen.add(key)
+            sources.append(f"[{doc}, p.{page}]")
+    print("Sources:")
+    for s in sources:
+        print(f"  {s}")
 
 
 if __name__ == "__main__":

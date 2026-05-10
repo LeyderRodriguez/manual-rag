@@ -10,20 +10,17 @@
 
 The ingestion pipeline needs to know which PDFs exist, where they are, and enough metadata to filter results by manufacturer or language. This catalog is separate from the ingestion state tracker (`storage/index.json`), which records what has already been processed.
 
-## Responsibilities of each index
+## Responsibilities
 
-| File | Answers | Used by |
-|------|---------|---------|
-| `data/_metadata/index.json` | What documents exist and what they are | `run_ingest.py` (drives ingestion), future metadata filters |
-| `storage/index.json` | What has been indexed, when, and with what hash | `IndexTracker` (skip/reindex logic) |
+`data/_metadata/index.json` answers: what documents exist and what they are. Used by `run_ingest.py` to drive ingestion and to populate ChromaDB metadata (manufacturer, equipment_type, language) per chunk.
 
-They do not overlap. Adding a manual to the catalog does not index it; running `run_ingest.py` does.
+Adding a manual to the catalog does not index it — running `run_ingest.py` does.
 
 ## Current fields
 
 | Field | Purpose |
 |-------|---------|
-| `id` | PDF stem — shared key across catalog, storage tracker, and ChromaDB `source` metadata |
+| `id` | PDF stem — becomes `doc_id` in ChromaDB chunk metadata (document identifier) |
 | `file` | Filename for display |
 | `path` | Relative path from `data/manuals/` — used to locate the PDF |
 | `manufacturer` | Enables future filtering by manufacturer (e.g. "show only Siemens docs") |
@@ -33,7 +30,7 @@ They do not overlap. Adding a manual to the catalog does not index it; running `
 
 ## Why no `title` field yet
 
-The current pipeline does not surface the manual name in citations — chunks carry only `source` (the PDF stem) and page numbers. At 4 documents the stem is readable enough. A `title` field becomes necessary when:
+The current pipeline surfaces citations as `doc_id` + page number (`source` is reserved by PyMuPDFReader for the page). At 6 documents the `doc_id` stem is readable enough. A `title` field becomes necessary when:
 
 1. Citations shown to the technician need a human-readable manual name
 2. The number of manuals grows and stems like `nachi_robot_maintenance_cfds_v3_en` become ambiguous

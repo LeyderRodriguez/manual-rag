@@ -2,56 +2,39 @@
 
 ## Project
 
-RAG system for querying technical manuals (Nachi, Siemens, MindVision).
+RAG system for querying technical manuals (Nachi, Siemens, MindVision).  
+Stack: UV · Python 3.12.13 · LlamaIndex · ChromaDB · Groq (llama-3.3-70b-versatile)
 
-## Stack
+## Where things live
 
-- **Package manager**: UV (`pyproject.toml`)
-- **Python**: 3.12.13 (pinned in `.python-version`)
+- Stack and architecture decisions → `docs/decisions/`
+- Retrieval benchmark results → `docs/decisions/retrieval_quality.md`
+- Manual catalog → `data/_metadata/index.json`
+- Eval Q&A set → `data/eval/qa_set.json`
 
-## Architecture
+## Quality gate
 
-Two pipelines sharing the vector store as bridge:
+After touching ingestion or chunk config, run and report Hit@3:
 
-- Ingesta:  extraction → chunking → embeddings → vectorstore
-- Query:    vectorstore → retrieval → llm → response
+```bash
+PYTHONPATH=. uv run python scripts/eval_retrieval.py --no-llm
+```
 
-Each layer has an abstract contract — swap any component without breaking others.
+Report any regression.
 
-## Structure (tentative — evolves with development)
+## Adding a manual
 
-- `src/ingestion/` — PDF extraction, chunking, embeddings
-- `src/query/` — retrieval and LLM generation
-- `src/storage/` — ChromaDB vector store
-- `src/core/` — abstract contracts shared across layers
-- `scripts/` — utilities and index generation
-- `main.py` — CLI entrypoint
-- `data/_metadata/index.json` — catalog of available manuals (id, path, manufacturer, equipment_type, language, description). Drives ingestion — add an entry here before running `run_ingest.py` for a new PDF.
-- `storage/index.json` — ingestion state tracker (hash, indexed_at, chunks, model). Managed automatically by `IndexTracker` — do not edit manually.
+1. Place PDF in `data/manuals/{equipment_type}/{manufacturer}/`
+2. Add entry to `data/_metadata/index.json`
+3. `PYTHONPATH=. uv run python scripts/run_ingest.py`
 
-## Stack decisions
+No code changes required.
 
-- **PDF extraction**: `hybrid_a` — pymupdf primary, pdfplumber fallback on empty pages. See `scripts/eval_extractors.py` for full benchmark. Revisit `pymupdf4llm` (markdown output) when implementing the chunker.
-- **Chunking**: `RecursiveChunker` — paragraph-aware split (\\n\\n → \\n), 2000 chars max, merges short segments. See `scripts/eval_chunkers.py`. Revisit structure-aware (Strategy C) when header detection is improved.
-- **Embeddings**: `E5Embedder` — `intfloat/multilingual-e5-small`, 384 dims, requires "passage: "/"query: " prefixes. See `scripts/eval_embedders.py`.
-- **Vectorstore**: `ChromaStore` — ChromaDB persistent, single `manuals` collection, cosine distance, upsert by deterministic ID (`{source_stem}_chunk_{index}`). `IndexTracker` manages per-document hash + state in `storage/index.json`. See `docs/decisions/vectorstore.md`.
-- **LLM**: `GroqLLM` — `llama-3.3-70b-versatile` via Groq API. Responds in the question's language. Model is a constant in `src/query/llm.py` (not an env var). See `docs/decisions/llm_model.md`. Use `llama-3.1-8b-instant` via `--model` flag or `GroqLLM(model=...)` when hitting rate limits during development.
-- **`scripts/` naming**: `eval_` benchmarks · `gen_` artifact generators · `run_` pipeline runners
-- **`scripts/benchmarks/`**: one-time research scripts used to select each stack component (`eval_chunkers`, `eval_embedders`, `eval_extractors`, `eval_llm`). Decisions captured in `docs/decisions/`. Unlikely to re-run unless a layer is reconsidered.
+## Code guidelines
 
-## Validation
-
-Pipeline validated end-to-end against a 20-question benchmark (4 docs, EN/ES/DE + cross-lingual). See `scripts/eval_retrieval.py` and `docs/decisions/retrieval_quality.md`.
-
-- **Hit@3**: 20/20 (100%) — after benchmark calibration (6 questions had wrong `expected_page`). See `docs/decisions/retrieval_quality.md`.
-- **Answer correctness**: pending re-run with corrected questions.
-- **Note**: retriever finds answers in prose/appendix sections rather than comparison tables — functionally equivalent.
-
-## Guidelines
-
-- Code in English
 - Type hints on all public functions
-- Dependency injection — pass dependencies as parameters, no hardcoding
-- Explicit errors — never silent except blocks
-- No hardcoded paths or API keys — use .env
-- PDFs and storage/ are local only, never committed
+- Dependency injection — pass deps as parameters, no module-level globals
+- No hardcoded paths or API keys — use `.env`
+- No silent `except` blocks
+- PDFs and `storage/` are local only, never committed
+- Eval scripts require `PYTHONPATH=.` prefix

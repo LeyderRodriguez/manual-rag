@@ -3,18 +3,11 @@ import os
 from groq import Groq
 
 from src.core.base import BaseLLM, Chunk, LLMResponse
+from src.query.prompts import PROMPT_STRICT
 
 DEFAULT_MODEL = "llama-3.3-70b-versatile"
 DEFAULT_TEMPERATURE = 0.1
 DEFAULT_MAX_TOKENS = 512
-
-SYSTEM_PROMPT = (
-    "You are a technical assistant for industrial equipment manuals. "
-    "Answer the question using ONLY the provided context. "
-    "Respond in the same language as the question. "
-    "At the end of your answer, cite your sources as [source, p.X-Y]. "
-    "If the context does not contain enough information, say so explicitly."
-)
 
 
 def _build_user_message(question: str, chunks: list[Chunk]) -> str:
@@ -34,11 +27,13 @@ class GroqLLM(BaseLLM):
         model: str = DEFAULT_MODEL,
         temperature: float = DEFAULT_TEMPERATURE,
         max_tokens: int = DEFAULT_MAX_TOKENS,
+        system_prompt: str = PROMPT_STRICT,
         api_key: str | None = None,
     ) -> None:
         self.model = model
         self.temperature = temperature
         self.max_tokens = max_tokens
+        self.system_prompt = system_prompt
         self._client = Groq(api_key=api_key or os.environ["GROQ_API_KEY"])
 
     def generate(self, question: str, chunks: list[Chunk]) -> LLMResponse:
@@ -46,7 +41,7 @@ class GroqLLM(BaseLLM):
         response = self._client.chat.completions.create(
             model=self.model,
             messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "system", "content": self.system_prompt},
                 {"role": "user", "content": user_msg},
             ],
             temperature=self.temperature,

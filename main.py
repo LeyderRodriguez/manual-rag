@@ -17,9 +17,10 @@ def main() -> None:
     parser.add_argument("--k", type=int, default=3, help="Chunks to retrieve per query (default: 3)")
     parser.add_argument("--show-chunks", action="store_true", help="Print retrieved chunks before each answer")
     parser.add_argument("--model", default=None, help="Override Groq model (default: llama-3.3-70b-versatile)")
+    parser.add_argument("--permissive", action="store_true", help="Allow LLM to use its own knowledge when context is insufficient (with disclaimer)")
     args = parser.parse_args()
 
-    run(k=args.k, show_chunks=args.show_chunks, model=args.model)
+    run(k=args.k, show_chunks=args.show_chunks, model=args.model, permissive=args.permissive)
 
 
 if __name__ == "__main__":

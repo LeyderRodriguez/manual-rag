@@ -22,16 +22,19 @@ def _print_header() -> None:
     print()
 
 
-def run(k: int = DEFAULT_K, show_chunks: bool = False, model: str | None = None) -> None:
+def run(k: int = DEFAULT_K, show_chunks: bool = False, model: str | None = None, permissive: bool = False) -> None:
     from src.ingestion.embeddings import E5Embedder
     from src.query.llm import GroqLLM
+    from src.query.prompts import PROMPT_PERMISSIVE, PROMPT_STRICT
     from src.query.retrieval import Retriever
     from src.storage.vectorstore import ChromaStore
 
     store = ChromaStore(STORAGE_PATH)
     embedder = E5Embedder()
     retriever = Retriever(store, embedder, k=k)
-    llm_kwargs = {"model": model} if model else {}
+    llm_kwargs: dict = {"system_prompt": PROMPT_PERMISSIVE if permissive else PROMPT_STRICT}
+    if model:
+        llm_kwargs["model"] = model
     llm = GroqLLM(**llm_kwargs)
 
     _print_header()

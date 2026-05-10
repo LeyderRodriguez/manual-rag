@@ -26,6 +26,8 @@ Each layer has an abstract contract — swap any component without breaking othe
 - `src/core/` — abstract contracts shared across layers
 - `scripts/` — utilities and index generation
 - `main.py` — CLI entrypoint
+- `data/_metadata/index.json` — catalog of available manuals (id, path, manufacturer, equipment_type, language, description). Drives ingestion — add an entry here before running `run_ingest.py` for a new PDF.
+- `storage/index.json` — ingestion state tracker (hash, indexed_at, chunks, model). Managed automatically by `IndexTracker` — do not edit manually.
 
 ## Stack decisions
 

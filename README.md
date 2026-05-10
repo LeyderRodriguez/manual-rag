@@ -49,11 +49,24 @@ uv sync
 
 # Configure environment
 cp .env.example .env
-# Set GROQ_API_KEY in .env
+# Set GROQ_API_KEY (required) and HF_TOKEN (optional) in .env
 
-# Ingest documents (place PDFs in data/pdfs/)
+# Ingest documents
 PYTHONPATH=. uv run python scripts/run_ingest.py
 ```
+
+### Adding or updating manuals
+
+**New manual:**
+1. Place the PDF in `data/manuals/{equipment_type}/{manufacturer}/`
+2. Add an entry to `data/_metadata/index.json` (id, path, manufacturer, equipment_type, language, description)
+3. Run `scripts/run_ingest.py` — it detects the new entry and indexes it
+
+**Updated manual (new version of an existing PDF):**
+1. Replace the PDF at the same path
+2. Run `scripts/run_ingest.py` — it detects the content hash changed, deletes the old chunks, and re-indexes
+
+No manual cleanup of ChromaDB or `storage/index.json` needed in either case.
 
 ## Usage
 

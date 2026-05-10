@@ -1,8 +1,8 @@
 """Full ingestion pipeline: extract → chunk → embed → store.
 
 Usage:
-    PYTHONPATH=. uv run python scripts/run_pipeline.py            # ingest all PDFs
-    PYTHONPATH=. uv run python scripts/run_pipeline.py --query "your question"
+    PYTHONPATH=. uv run python scripts/run_ingest.py            # ingest all PDFs
+    PYTHONPATH=. uv run python scripts/run_ingest.py --query "your question"
 
 Versioning logic per PDF:
     - Already indexed with same content → skip

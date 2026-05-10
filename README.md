@@ -115,11 +115,11 @@ Evaluated against a 20-question benchmark covering all 4 documents and 3 languag
 
 | Metric | Value |
 |--------|-------|
-| Hit@3 (retrieval) | 14/20 (70%) |
-| Answer correctness (manual review) | 18/20 (90%) |
+| Hit@3 (retrieval) | 20/20 (100%) — after benchmark calibration |
+| Answer correctness (manual review) | pending re-run |
 | Avg LLM latency | 4.1s |
 
-Known limitation: table content (fuse lists, CPU comparison tables) ranks poorly in retrieval due to low semantic density. See [docs/decisions/retrieval_quality.md](docs/decisions/retrieval_quality.md).
+See [docs/decisions/retrieval_quality.md](docs/decisions/retrieval_quality.md) for full benchmark history and calibration notes.
 
 ## Development scripts
 

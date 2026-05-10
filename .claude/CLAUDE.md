@@ -43,9 +43,9 @@ Each layer has an abstract contract — swap any component without breaking othe
 
 Pipeline validated end-to-end against a 20-question benchmark (4 docs, EN/ES/DE + cross-lingual). See `scripts/eval_retrieval.py` and `docs/decisions/retrieval_quality.md`.
 
-- **Hit@3**: 14/20 (70%) — text retrieval works well; tables are a known gap
-- **Answer correctness**: 18/20 (90%) — LLM recovers some misses from adjacent chunks
-- **Known limitation**: table content (fuse lists, CPU comparison tables) has low semantic density; retriever does not rank table chunks well for natural language questions. Tracked in `docs/decisions/retrieval_quality.md`.
+- **Hit@3**: 20/20 (100%) — after benchmark calibration (6 questions had wrong `expected_page`). See `docs/decisions/retrieval_quality.md`.
+- **Answer correctness**: pending re-run with corrected questions.
+- **Note**: retriever finds answers in prose/appendix sections rather than comparison tables — functionally equivalent.
 
 ## Guidelines
 

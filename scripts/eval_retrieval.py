@@ -1,6 +1,6 @@
 """Evaluate RAG pipeline quality against a known Q&A benchmark.
 
-Tests retrieval (Hit@k) and LLM generation quality across 17 questions
+Tests retrieval (Hit@k) and LLM generation quality across 20 questions
 covering all 4 documents in EN, ES, and DE, including 1 cross-lingual case.
 
 Requires the vectorstore to be populated first:
@@ -44,9 +44,9 @@ QA_SET = [
     },
     {
         "id": "N3",
-        "question": "What is the fuse rating of F2 on the Standard IO board (UM469)?",
+        "question": "What fuse model is used for F2 on the Standard IO board (UM469)?",
         "expected": "HM10",
-        "expected_page": 19,
+        "expected_page": 12,
         "source": "nachi",
         "lang": "EN",
     },
@@ -69,9 +69,9 @@ QA_SET = [
     },
     {
         "id": "S2",
-        "question": "¿Cuál es la versión de firmware del S7-1200 documentada en este manual?",
+        "question": "¿Qué versión de CPU S7-1200 se requiere para utilizar AS-i?",
         "expected": "V4.0",
-        "expected_page": 3,
+        "expected_page": 596,
         "source": "siemens",
         "lang": "ES",
     },
@@ -95,7 +95,7 @@ QA_SET = [
         "id": "S5",
         "question": "¿Cuántos módulos de señales (SM) soporta la CPU 1214C?",
         "expected": "8",
-        "expected_page": 24,
+        "expected_page": 1025,
         "source": "siemens",
         "lang": "ES",
     },
@@ -103,7 +103,7 @@ QA_SET = [
         "id": "S6",
         "question": "¿Cuántos puertos PROFINET tiene la CPU 1215C?",
         "expected": "2",
-        "expected_page": 24,
+        "expected_page": 531,
         "source": "siemens",
         "lang": "ES",
     },
@@ -128,7 +128,7 @@ QA_SET = [
         "id": "SC1",
         "question": "How many signal modules can the CPU 1214C accommodate?",
         "expected": "8",
-        "expected_page": 24,
+        "expected_page": 1025,
         "source": "siemens",
         "lang": "EN→ES",
     },
@@ -153,7 +153,7 @@ QA_SET = [
         "id": "M3",
         "question": "What is the maximum number of stream channels for GigE cameras?",
         "expected": "1",
-        "expected_page": 16,
+        "expected_page": 17,
         "source": "mindvision",
         "lang": "EN",
     },

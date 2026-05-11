@@ -152,9 +152,11 @@ If a new agent reviews this, it should focus on:
 
 3. **Edge cases in `inference.py`** — PDFs with 0 pages, PDFs with image-only pages (no extractable text), PDFs with only 1-2 pages (pages 3-5 don't exist), very long filenames, filenames without manufacturer hints.
 
-4. **ID generation** — `manual_service.py` generates `id = f"{manufacturer}_{equipment_type}_{stem}"`. What happens with duplicate IDs? Two PDFs with same stem but different content? The collision handling for filenames exists (`_1`, `_2` suffix) but IDs could still collide.
+4. **ID generation** — `manual_service.py` generates `id = f"{manufacturer}_{equipment_type}_{stem}"`. ID collisions are resolved with a `_1`, `_2` numeric suffix via a `while find_by_id()` loop. File collisions are also resolved the same way. Both are implemented.
 
-5. **`CatalogRepository.save()`** — writes the full catalog on every `add_entry()`. For a single add this is fine. For batch operations, it's O(n²). Not a problem at current scale but worth noting.
+5. **Duplicate detection — known edge case** — `confirm_add` checks for duplicates by comparing the computed **destination path** (`equipment_type/manufacturer/filename`) against existing catalog entries. This correctly allows two PDFs with the same filename from different manufacturers (e.g. `robot/nachi/manual.pdf` vs `robot/siemens/manual.pdf`). However, it does **not** detect the case where the same PDF is renamed before being added (e.g. `socket.pdf` vs `comm.pdf` with identical content). The robust solution is SHA256 content hashing — store a `checksum` field in each catalog entry and compare at add time. Deferred because it requires a schema migration and is not a realistic scenario in the current workflow (users add PDFs directly from the manufacturer folder without renaming).
+
+6. **`CatalogRepository.save()`** — writes the full catalog on every `add_entry()`. For a single add this is fine. For batch operations, it's O(n²). Not a problem at current scale but worth noting.
 
 ---
 

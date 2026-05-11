@@ -6,6 +6,7 @@ from a PDF's filename + sample pages.
 """
 
 import json
+import logging
 
 import fitz
 
@@ -72,7 +73,6 @@ def infer_metadata(
     try:
         response = llm.complete(prompt)
     except Exception as e:
-        import logging
         logging.getLogger(__name__).warning("LLM inference failed: %s", e)
         return None
 

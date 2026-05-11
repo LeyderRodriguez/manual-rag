@@ -9,6 +9,7 @@ from pathlib import Path
 
 from src.core.models import Answer
 from src.infrastructure.storage.catalog import CatalogRepository
+from src.services.manual_service import ManualService
 from src.services.rag_service import RAGService
 
 
@@ -123,10 +124,8 @@ def run_ingest(service: RAGService, reset: bool = False) -> None:
     print(f"Total chunks: {result.total_chunks}")
 
 
-def run_add_manual(service, pdf_path: str) -> None:
+def run_add_manual(service: RAGService, pdf_path: str) -> None:
     """Interactive flow: infer metadata → confirm → copy → index."""
-    from src.services.manual_service import ManualService
-
     manual_svc = ManualService(
         catalog_repo=service.catalog,
         storage_path=service.storage_path,

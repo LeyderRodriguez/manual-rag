@@ -4,6 +4,8 @@ Replaces three scattered hardcoded paths (cli.py, rag_service.py, pipeline.py).
 All catalog reads and writes go through this class.
 """
 
+import json
+from datetime import date
 from pathlib import Path
 
 from src.core.models import ManualEntry
@@ -45,11 +47,19 @@ class CatalogRepository:
         entries.append(entry)
         self.save(entries)
 
+    def _read_created(self) -> str:
+        if self._path.exists():
+            try:
+                raw = json.loads(self._path.read_text())
+                return raw.get("created", str(date.today()))
+            except (json.JSONDecodeError, KeyError):
+                pass
+        return str(date.today())
+
     def save(self, entries: list[ManualEntry]) -> None:
-        import json
         data = {
             "version": "1.0",
-            "created": "2026-05-09",
+            "created": self._read_created(),
             "manuals": [
                 {
                     "id": e.id,
@@ -75,7 +85,6 @@ class CatalogRepository:
 
 
 def _load_catalog(path: Path) -> list[dict]:
-    import json
     if not path.exists():
         return []
     raw = json.loads(path.read_text())

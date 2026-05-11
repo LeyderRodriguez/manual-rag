@@ -52,8 +52,17 @@ class ManualService:
         metadata: InferredMetadata,
     ) -> IngestResult:
         """Copy PDF → write catalog entry → run ingestion. No user I/O."""
-        target_dir = self._manuals_base / metadata.equipment_type
-        target_dir = target_dir / metadata.manufacturer
+        target_rel = str(
+            Path(metadata.equipment_type) / metadata.manufacturer / pdf_path.name
+        )
+        existing_paths = {e.path for e in self._catalog.load()}
+        if target_rel in existing_paths:
+            raise ValueError(
+                f"'{target_rel}' already exists in the catalog. "
+                "Remove the existing entry first or rename the source file."
+            )
+
+        target_dir = self._manuals_base / metadata.equipment_type / metadata.manufacturer
         target_dir.mkdir(parents=True, exist_ok=True)
 
         # Generate target filename: keep original stem, add extension
@@ -69,9 +78,14 @@ class ManualService:
 
         shutil.copy2(str(pdf_path), str(target_path))
 
-        # Generate id
+        # Generate id — resolve collisions the same way as filename collisions
         stem = pdf_path.stem.lower().replace(" ", "_").replace("-", "_")
-        doc_id = f"{metadata.manufacturer}_{metadata.equipment_type}_{stem}"
+        base_id = f"{metadata.manufacturer}_{metadata.equipment_type}_{stem}"
+        doc_id = base_id
+        counter = 1
+        while self._catalog.find_by_id(doc_id) is not None:
+            doc_id = f"{base_id}_{counter}"
+            counter += 1
 
         entry = ManualEntry(
             id=doc_id,

@@ -38,12 +38,13 @@ class RAGService:
 
     def _get_engine(self):
         if self._engine is None:
-            from src.infrastructure.query.engine import DEFAULT_MODEL, build_query_engine
+            from src.infrastructure.query.engine import DEFAULT_MODEL, build_router_engine
             from src.infrastructure.storage.store import get_index
 
             index = get_index(self._storage_path)
-            self._engine = build_query_engine(
+            self._engine = build_router_engine(
                 index,
+                storage_path=self._storage_path,
                 k=self._k,
                 permissive=self._permissive,
                 model=self._model or DEFAULT_MODEL,

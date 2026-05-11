@@ -48,7 +48,8 @@ class SourceAttributionPostprocessor(BaseNodePostprocessor):
             meta = node_with_score.node.metadata
             doc_id = meta.get("doc_id", "unknown")
             page = meta.get("source", "?")
-            meta["_original_text"] = node_with_score.node.text
+            # new dict — avoids mutating cached node metadata in place
+            node_with_score.node.metadata = {**meta, "_original_text": node_with_score.node.text}
             node_with_score.node.text = (
                 f"[{i}] Source: {doc_id} | Page: {page}\n"
                 + node_with_score.node.text

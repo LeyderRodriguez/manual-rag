@@ -72,9 +72,8 @@ class RAGService:
     def query(self, question: str, manufacturer: str | None = None) -> Answer:
         """Query the RAG system.
 
-        manufacturer — when set, scopes retrieval to that manufacturer's docs
-                       and skips the router LLM call entirely.
-                       When None, the full RouterQueryEngine selects the doc.
+        manufacturer — when set, scopes retrieval to that manufacturer's docs.
+                       When None, searches across all documents.
         """
         engine = self._get_engine(manufacturer)
         response = engine.query(question)

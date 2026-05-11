@@ -17,7 +17,6 @@ import json
 from pathlib import Path
 
 import chromadb
-import fitz  # PyMuPDF — already installed via llama-index-readers-file
 from llama_index.core import SimpleDirectoryReader
 from llama_index.core.ingestion import DocstoreStrategy, IngestionPipeline
 from llama_index.core.node_parser import SentenceSplitter
@@ -32,18 +31,6 @@ CHUNK_SIZE = 512
 CHUNK_OVERLAP = 51
 
 _DOCSTORE_FILENAME = "docstore.json"
-_TOC_CACHE_FILENAME = "toc_cache.json"
-
-
-def _extract_toc(pdf_path: Path) -> list[str]:
-    """Extract section titles from PDF bookmarks (levels 1 and 2 only)."""
-    try:
-        doc = fitz.open(str(pdf_path))
-        toc = doc.get_toc()
-        titles = [title for level, title, _ in toc if level <= 2]
-        return titles[:30]  # cap to keep descriptions manageable
-    except Exception:
-        return []
 
 
 def _load_catalog(catalog_path: Path) -> list[dict]:
@@ -130,7 +117,6 @@ def ingest_catalog(
 
     catalog = _load_catalog(catalog_path)
     results: dict[str, int] = {}
-    toc_cache: dict[str, list[str]] = {}
 
     # Collect all documents first — pipeline must run once with all docs together
     # so UPSERTS_AND_DELETE correctly removes nodes from stale/renamed docs
@@ -144,7 +130,6 @@ def ingest_catalog(
         docs = _load_pdf(pdf_path, entry)
         all_docs.extend(docs)
         results[entry["id"]] = 0
-        toc_cache[entry["id"]] = _extract_toc(pdf_path)
 
     if not all_docs:
         docstore.persist(persist_path=str(docstore_path))
@@ -167,6 +152,4 @@ def ingest_catalog(
         print(f"  {doc_id}: {count} chunks")
 
     docstore.persist(persist_path=str(docstore_path))
-    toc_cache_path = storage_path / _TOC_CACHE_FILENAME
-    toc_cache_path.write_text(json.dumps(toc_cache, ensure_ascii=False, indent=2))
     return results

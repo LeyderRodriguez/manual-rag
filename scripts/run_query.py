@@ -22,10 +22,11 @@ def main() -> None:
     parser.add_argument("--show-chunks", action="store_true", help="Print retrieved chunks before the answer")
     parser.add_argument("--model", default=None, help="Override Groq model (default: llama-3.3-70b-versatile)")
     parser.add_argument("--permissive", action="store_true", help="Allow LLM to use its own knowledge when context is insufficient")
+    parser.add_argument("--manufacturer", default=None, help="Scope retrieval to one manufacturer (e.g. nachi, siemens, mindvision)")
     args = parser.parse_args()
 
     service = RAGService(k=args.k, model=args.model, permissive=args.permissive)
-    answer = service.query(args.question)
+    answer = service.query(args.question, manufacturer=args.manufacturer)
 
     if not answer.sources:
         print("No relevant chunks found. Make sure the vectorstore is populated.")

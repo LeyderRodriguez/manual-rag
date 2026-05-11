@@ -6,6 +6,10 @@ this module only. They never import from infrastructure or LlamaIndex directly.
 This is the boundary that makes swapping infrastructure transparent:
 change ChromaDB → Pinecone or Groq → OpenAI inside infrastructure/,
 and this service — and every adapter — stays untouched.
+
+query() accepts an optional manufacturer parameter. When provided, it uses a
+pre-scoped engine (no router LLM call). Each unique manufacturer (or None for
+the full router) gets its own cached engine instance.
 """
 
 import os
@@ -34,26 +38,46 @@ class RAGService:
         self._model = model
         self._k = k
         self._permissive = permissive
-        self._engine = None
+        self._engines: dict[str | None, object] = {}
 
-    def _get_engine(self):
-        if self._engine is None:
-            from src.infrastructure.query.engine import DEFAULT_MODEL, build_router_engine
+    def _get_engine(self, manufacturer: str | None):
+        if manufacturer not in self._engines:
+            from src.infrastructure.query.engine import (
+                DEFAULT_MODEL,
+                build_manufacturer_engine,
+                build_router_engine,
+            )
             from src.infrastructure.storage.store import get_index
 
             index = get_index(self._storage_path)
-            self._engine = build_router_engine(
-                index,
-                storage_path=self._storage_path,
-                k=self._k,
-                permissive=self._permissive,
-                model=self._model or DEFAULT_MODEL,
-            )
-        return self._engine
+            model = self._model or DEFAULT_MODEL
 
-    def query(self, question: str) -> Answer:
-        """Query the RAG system. Returns an Answer with text and sources."""
-        engine = self._get_engine()
+            if manufacturer:
+                self._engines[manufacturer] = build_manufacturer_engine(
+                    index,
+                    manufacturer=manufacturer,
+                    k=self._k,
+                    permissive=self._permissive,
+                    model=model,
+                )
+            else:
+                self._engines[None] = build_router_engine(
+                    index,
+                    storage_path=self._storage_path,
+                    k=self._k,
+                    permissive=self._permissive,
+                    model=model,
+                )
+        return self._engines[manufacturer]
+
+    def query(self, question: str, manufacturer: str | None = None) -> Answer:
+        """Query the RAG system.
+
+        manufacturer — when set, scopes retrieval to that manufacturer's docs
+                       and skips the router LLM call entirely.
+                       When None, the full RouterQueryEngine selects the doc.
+        """
+        engine = self._get_engine(manufacturer)
         response = engine.query(question)
 
         sources = []

@@ -128,6 +128,47 @@ def _build_doc_tool(
     )
 
 
+def build_manufacturer_engine(
+    index: VectorStoreIndex,
+    manufacturer: str,
+    k: int = 3,
+    permissive: bool = False,
+    model: str = DEFAULT_MODEL,
+) -> RetrieverQueryEngine:
+    """Build a single RetrieverQueryEngine scoped to one manufacturer.
+
+    Used when the user pre-selects a manufacturer — no router LLM call needed.
+    Vector search runs across all docs of that manufacturer.
+    """
+    synthesis_llm = Groq(
+        model=model,
+        api_key=os.environ["GROQ_API_KEY"],
+        temperature=_TEMPERATURE,
+        max_tokens=_MAX_TOKENS,
+        system_prompt=_SYSTEM_PROMPT,
+    )
+    retriever = VectorIndexRetriever(
+        index=index,
+        similarity_top_k=k,
+        filters=MetadataFilters(
+            filters=[MetadataFilter(key="manufacturer", value=manufacturer)]
+        ),
+    )
+    synthesizer = get_response_synthesizer(
+        llm=synthesis_llm,
+        text_qa_template=PERMISSIVE if permissive else STRICT,
+        response_mode="compact",
+    )
+    return RetrieverQueryEngine(
+        retriever=retriever,
+        response_synthesizer=synthesizer,
+        node_postprocessors=[
+            SimilarityPostprocessor(similarity_cutoff=0.4),
+            SourceAttributionPostprocessor(),
+        ],
+    )
+
+
 def build_router_engine(
     index: VectorStoreIndex,
     storage_path: Path,

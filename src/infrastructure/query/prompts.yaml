@@ -4,11 +4,13 @@ strict: |
   {context_str}
   ---------------------
   Answer the question using ONLY the information in the context above.
-  Respond in the same language as the question.
   If the context does not contain enough information, state clearly that
   this information is not available in the provided manuals.
 
   Question: {query_str}
+
+  IMPORTANT: Your answer MUST be written in the same language as the Question above,
+  regardless of the language of the context passages.
   Answer:
 
 permissive: |
@@ -17,7 +19,6 @@ permissive: |
   {context_str}
   ---------------------
   Answer the question using the context above when possible.
-  Respond in the same language as the question.
   If the context does not contain enough information, summarize what partial
   information was found and indicate what is missing.
   Only if you supplement with knowledge not present in the context at all,
@@ -26,4 +27,7 @@ permissive: |
   Never present external knowledge as if it came from the manuals.
 
   Question: {query_str}
+
+  IMPORTANT: Your answer MUST be written in the same language as the Question above,
+  regardless of the language of the context passages.
   Answer:

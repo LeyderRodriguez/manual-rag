@@ -1,0 +1,101 @@
+"""ManualService — orchestration for the add-manual flow.
+
+Two public methods:
+  extract_metadata(pdf_path)  → InferredMetadata  (LLM call only, no side effects)
+  confirm_add(pdf_path, metadata)  → IngestResult  (file copy + catalog + pipeline)
+
+Neither method calls input() or displays UI — that's the adapter's job.
+"""
+
+import shutil
+from pathlib import Path
+
+from src.core.models import InferredMetadata, IngestResult, ManualEntry
+from src.infrastructure.llm.inference import extract_text_from_pdf, infer_metadata
+from src.infrastructure.storage.catalog import CatalogRepository
+
+MANUALS_BASE = Path("data/manuals")
+
+
+class ManualService:
+    def __init__(
+        self,
+        catalog_repo: CatalogRepository,
+        storage_path: Path,
+        manuals_base: Path = MANUALS_BASE,
+    ) -> None:
+        self._catalog = catalog_repo
+        self._storage_path = storage_path
+        self._manuals_base = manuals_base
+
+    def extract_metadata(self, pdf_path: Path) -> InferredMetadata | None:
+        """LLM inference — no side effects, no user I/O."""
+        text = extract_text_from_pdf(str(pdf_path))
+        if not text.strip():
+            return None
+
+        result = infer_metadata(pdf_path.name, text)
+        if result is None:
+            return None
+
+        return InferredMetadata(
+            manufacturer=result["manufacturer"].strip().lower(),
+            equipment_type=result["equipment_type"].strip().lower(),
+            language=result["language"].strip().lower(),
+            title=result["title"].strip(),
+            description=result.get("description", "").strip(),
+        )
+
+    def confirm_add(
+        self,
+        pdf_path: Path,
+        metadata: InferredMetadata,
+    ) -> IngestResult:
+        """Copy PDF → write catalog entry → run ingestion. No user I/O."""
+        target_dir = self._manuals_base / metadata.equipment_type
+        target_dir = target_dir / metadata.manufacturer
+        target_dir.mkdir(parents=True, exist_ok=True)
+
+        # Generate target filename: keep original stem, add extension
+        target_path = target_dir / pdf_path.name
+
+        # Handle name collisions by appending a suffix
+        if target_path.exists():
+            stem = target_path.stem
+            suffix = 1
+            while target_path.exists():
+                target_path = target_dir / f"{stem}_{suffix}{target_path.suffix}"
+                suffix += 1
+
+        shutil.copy2(str(pdf_path), str(target_path))
+
+        # Generate id
+        stem = pdf_path.stem.lower().replace(" ", "_").replace("-", "_")
+        doc_id = f"{metadata.manufacturer}_{metadata.equipment_type}_{stem}"
+
+        entry = ManualEntry(
+            id=doc_id,
+            title=metadata.title,
+            file=target_path.name,
+            path=str(target_path.relative_to(self._manuals_base)),
+            manufacturer=metadata.manufacturer,
+            equipment_type=metadata.equipment_type,
+            language=metadata.language,
+            description=metadata.description,
+        )
+
+        self._catalog.add_entry(entry)
+
+        from src.infrastructure.ingestion.pipeline import ingest_catalog
+
+        chunk_counts = ingest_catalog(
+            catalog_path=self._catalog.path,
+            manuals_base=self._manuals_base,
+            storage_path=self._storage_path,
+            reset=False,
+        )
+
+        return IngestResult(
+            document_count=len(chunk_counts),
+            chunk_counts=chunk_counts,
+        )

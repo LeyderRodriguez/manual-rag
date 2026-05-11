@@ -18,11 +18,11 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from src.core.models import Answer, IngestResult, Source
+from src.infrastructure.storage.catalog import CatalogRepository
 
 load_dotenv()
 
 STORAGE_PATH = Path(os.getenv("STORAGE_PATH", "storage"))
-CATALOG_PATH = Path("data/_metadata/index.json")
 MANUALS_BASE = Path("data/manuals")
 
 
@@ -39,6 +39,15 @@ class RAGService:
         self._k = k
         self._permissive = permissive
         self._engines: dict[str | None, object] = {}
+        self._catalog = CatalogRepository()
+
+    @property
+    def catalog(self) -> CatalogRepository:
+        return self._catalog
+
+    @property
+    def storage_path(self) -> Path:
+        return self._storage_path
 
     def _get_engine(self, manufacturer: str | None):
         if manufacturer not in self._engines:
@@ -101,7 +110,7 @@ class RAGService:
         from src.infrastructure.ingestion.pipeline import ingest_catalog
 
         chunk_counts = ingest_catalog(
-            catalog_path=CATALOG_PATH,
+            catalog_path=self._catalog.path,
             manuals_base=MANUALS_BASE,
             storage_path=self._storage_path,
             reset=reset,

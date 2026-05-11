@@ -15,7 +15,7 @@ __pycache__/
 data/
 
 # Vector store and ingestion state (local only)
-storage/
+/storage/
 
 # Testing & linting
 .pytest_cache/

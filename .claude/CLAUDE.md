@@ -22,7 +22,16 @@ PYTHONPATH=. uv run python scripts/eval_retrieval.py --no-llm
 
 Report any regression.
 
-## Adding a manual
+## Adding a manual — future flow
+
+Once Phase 2 (ingestion automation) is implemented, the flow will be:
+```
+PYTHONPATH=. uv run python scripts/add_manual.py path/to/manual.pdf
+```
+
+See `docs/decisions/ingestion_automation.md` for implementation plan.
+
+## Adding a manual — current (manual)
 
 1. Place PDF in `data/manuals/{equipment_type}/{manufacturer}/`
 2. Add entry to `data/_metadata/index.json`

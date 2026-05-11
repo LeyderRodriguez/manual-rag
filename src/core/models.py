@@ -25,3 +25,24 @@ class IngestResult:
     @property
     def total_chunks(self) -> int:
         return sum(self.chunk_counts.values())
+
+
+@dataclass
+class ManualEntry:
+    id: str
+    file: str
+    path: str
+    manufacturer: str
+    equipment_type: str
+    language: str
+    description: str
+    title: str = ""
+
+
+@dataclass
+class InferredMetadata:
+    manufacturer: str
+    equipment_type: str
+    language: str
+    title: str
+    description: str

@@ -44,8 +44,8 @@ class RAGService:
         if manufacturer not in self._engines:
             from src.infrastructure.query.engine import (
                 DEFAULT_MODEL,
+                build_full_engine,
                 build_manufacturer_engine,
-                build_router_engine,
             )
             from src.infrastructure.storage.store import get_index
 
@@ -61,9 +61,8 @@ class RAGService:
                     model=model,
                 )
             else:
-                self._engines[None] = build_router_engine(
+                self._engines[None] = build_full_engine(
                     index,
-                    storage_path=self._storage_path,
                     k=self._k,
                     permissive=self._permissive,
                     model=model,

@@ -2,6 +2,28 @@
 
 RAG system for querying technical manuals in English, Spanish, and German.
 
+## Project structure
+
+```
+manual-rag/
+├── backend/             # Python RAG backend
+│   ├── src/             # Hexagonal architecture
+│   │   ├── core/        # Domain models
+│   │   ├── services/    # Application services
+│   │   ├── infrastructure/  # LlamaIndex, ChromaDB, Groq
+│   │   └── adapters/    # CLI + FastAPI API
+│   ├── main.py          # CLI entrypoint
+│   ├── pyproject.toml   # Python dependencies
+│   └── scripts/         # Eval & utility scripts
+├── frontend/            # React + Vite web UI
+│   ├── src/
+│   │   ├── pages/       # Route pages
+│   │   ├── components/  # React components
+│   │   └── lib/         # API client, utils
+│   └── package.json
+└── README.md
+```
+
 ## Documents indexed
 
 | Document | Language | Domain |
@@ -39,7 +61,7 @@ Query (manufacturer pre-seleccionado):
 ```
 
 ```
-src/
+backend/src/
 ├── core/models.py                    ← domain types: Answer, Source, IngestResult
 ├── services/rag_service.py           ← application service (query + ingest, stateless per call)
 ├── infrastructure/
@@ -56,22 +78,26 @@ Adding a manual requires no code changes.
 ## First-time setup
 
 ```bash
-# 1. Install dependencies
-uv sync
+# 1. Install dependencies (from backend/)
+cd backend && uv sync
 
 # 2. Configure environment
-cp .env.example .env
+cd backend && cp .env.example .env
 # Edit .env — set GROQ_API_KEY (required)
 
 # 3. Index all documents
-PYTHONPATH=. uv run python scripts/run_ingest.py
+cd backend && uv run python scripts/run_ingest.py
 ```
 
 Indexing downloads the embedding model on first run (~90 MB). Subsequent runs skip unchanged documents.
 
 ## Daily usage
 
+All commands run from the `backend/` directory:
+
 ```bash
+cd backend
+
 # Interactive query loop — shows manufacturer selector on startup
 uv run python main.py
 
@@ -103,8 +129,8 @@ On startup, the system asks which equipment to query:
 
 ## Adding a new manual
 
-1. Place the PDF in `data/manuals/{equipment_type}/{manufacturer}/`
-2. Add an entry to `data/_metadata/index.json`:
+1. Place the PDF in `backend/data/manuals/{equipment_type}/{manufacturer}/`
+2. Add an entry to `backend/data/_metadata/index.json`:
    ```json
    {
      "id": "unique_id",
@@ -116,7 +142,7 @@ On startup, the system asks which equipment to query:
      "description": "One-sentence description of what this manual covers."
    }
    ```
-3. Re-index: `PYTHONPATH=. uv run python scripts/run_ingest.py`
+3. Re-index: `cd backend && uv run python scripts/run_ingest.py`
 
 The new document is picked up automatically on the next query. No code changes required.
 
@@ -143,14 +169,14 @@ Benchmark: 20 Q&A pairs covering all 6 documents in EN, ES, DE + cross-lingual.
 
 ```bash
 # Retrieval benchmark (no API quota used)
-PYTHONPATH=. uv run python scripts/eval_retrieval.py --no-llm
+cd backend && uv run python scripts/eval_retrieval.py --no-llm
 
 # Answer quality (RAGAS — uses API quota, run sparingly)
-PYTHONPATH=. uv run --group eval python scripts/eval_answers.py --smoke   # 1 question
-PYTHONPATH=. uv run --group eval python scripts/eval_answers.py           # full set
+cd backend && uv run --group eval python scripts/eval_answers.py --smoke   # 1 question
+cd backend && uv run --group eval python scripts/eval_answers.py           # full set
 ```
 
-See [docs/decisions/retrieval_quality.md](docs/decisions/retrieval_quality.md) for benchmark history.
+See [backend/docs/decisions/retrieval_quality.md](backend/docs/decisions/retrieval_quality.md) for benchmark history.
 
 ## Environment variables
 

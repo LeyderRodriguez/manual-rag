@@ -1,47 +1,38 @@
-# CLAUDE.md
+# manual-rag monorepo
 
-## Project
-
-RAG system for querying technical manuals (Nachi, Siemens, MindVision).  
-Stack: UV · Python 3.12.13 · LlamaIndex · ChromaDB · Groq
-
-## Architecture
-
-Hexagonal / ports-and-adapters:
-
-| Layer          | Dir                   | Imports from                       |
-| -------------- | --------------------- | ---------------------------------- |
-| Core           | `src/core/`           | nothing in the project             |
-| Services       | `src/services/`       | core, infrastructure               |
-| Infrastructure | `src/infrastructure/` | core, LlamaIndex, ChromaDB, Groq   |
-| Adapters       | `src/adapters/`       | services only (NOT infrastructure) |
+Monorepo with Python RAG backend (LlamaIndex, ChromaDB, Groq) and React frontend (Vite, shadcn/ui, Tailwind v4).
 
 ## Commands
 
 ```bash
-uv run python main.py                    # CLI
-uv run uvicorn src.adapters.api.main:app --reload  # API (port 8000)
-uv run python main.py ingest [--reset]   # re-index PDFs
+# Backend (from backend/)
+cd backend && uv run python main.py                    # CLI
+cd backend && uv run uvicorn src.adapters.api.main:app --reload  # API (port 8000)
+cd backend && uv run python main.py ingest [--reset]   # re-index PDFs
+
+# Frontend (from frontend/)
+cd frontend && npm run dev                             # Frontend (port 5173)
 ```
 
-## Code conventions
+## Backend conventions
 
 - Type hints on all public functions
-- Dependency injection — pass deps as parameters, no module-level globals
+- Dependency injection — pass deps as parameters
 - No hardcoded paths or API keys — use `.env`
-- No silent `except` blocks
-- Schema Pydantic models in `src/adapters/api/schemas/`, separate from domain models in `src/core/`
+- Schema Pydantic models in `src/adapters/api/schemas/`
 - Service wiring in `src/adapters/api/deps.py` via `@lru_cache`
+
+## Frontend conventions
+
+- React + TypeScript + Vite + shadcn/ui + Tailwind v4 + TanStack Query
+- **Feature-Sliced architecture**: `src/features/<name>/use*.ts` (hooks) → `src/pages/` (composition only)
+- Server state via TanStack Query — never `useEffect + useState` for fetching
+- API client in `src/lib/api.ts` — all types and calls live here, nowhere else
+- See `frontend/.claude/CLAUDE.md` for the full architecture rules — the design agent must follow them
 
 ## Gotchas
 
-- `doc_id` is auto-generated from filename: `{manufacturer}_{equipment_type}_{stem}`, NOT from the `title` field
-- `source` metadata key is reserved by PyMuPDFReader for page number (int). Use `doc_id` for document identifier
-- PDFs uploaded via API go to `storage/tmp/{uuid}/{filename}` and are cleaned on server startup
-- `POST /ingest` without `reset` is enough after deletions — UPSERTS_AND_DELETE removes orphaned chunks automatically. Only use `reset: true` to wipe and re-embed everything from scratch.
-
-## When to consult docs
-
-- Prior architecture decisions → `docs/decisions/`
-- Before modifying retrieval → `docs/decisions/stack_decisions.md`
-- API spec → `docs/decisions/api_adapter.md`
+- `doc_id` is auto-generated from filename: `{manufacturer}_{equipment_type}_{stem}`
+- `source` metadata key is reserved by PyMuPDFReader for page number (int)
+- PDFs uploaded via API go to `storage/tmp/` and are cleaned on startup
+- `POST /ingest` without `reset` is enough after deletions

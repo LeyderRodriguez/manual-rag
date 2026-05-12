@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[codz]
+*$py.class
+*.so
+
+# UV
+.venv
+
+# Environment variables (API keys, secrets)
+.env
+.envrc
+
+# Data / Local Manuals
+/data/
+
+# Vector store and ingestion state (local only)
+/storage/
+
+# Testing & linting
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.tox/
+
+# VSCode
+.vscode/

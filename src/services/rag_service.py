@@ -105,6 +105,16 @@ class RAGService:
 
         return Answer(text=str(response), sources=sources)
 
+    def list_manufacturers(self) -> list[dict]:
+        seen: dict[str, dict] = {}
+        for entry in self._catalog.load():
+            mfr = entry.manufacturer
+            if mfr not in seen:
+                seen[mfr] = {"manufacturer": mfr, "equipment_types": set(), "count": 0}
+            seen[mfr]["equipment_types"].add(entry.equipment_type)
+            seen[mfr]["count"] += 1
+        return list(seen.values())
+
     def ingest(self, reset: bool = False) -> IngestResult:
         """Index all PDFs from the catalog into ChromaDB."""
         from src.infrastructure.ingestion.pipeline import ingest_catalog

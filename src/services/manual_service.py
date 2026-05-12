@@ -46,6 +46,28 @@ class ManualService:
             description=result.get("description", "").strip(),
         )
 
+    def delete_document(self, doc_id: str) -> IngestResult:
+        """Remove a document from catalog, delete its PDF, and re-sync ChromaDB."""
+        entry = self._catalog.find_by_id(doc_id)
+        if entry is None:
+            raise ValueError(f"Document '{doc_id}' not found in catalog.")
+
+        pdf_path = self._manuals_base / entry.path
+        if pdf_path.exists():
+            pdf_path.unlink()
+
+        self._catalog.remove_entry(doc_id)
+
+        from src.infrastructure.ingestion.pipeline import ingest_catalog
+
+        chunk_counts = ingest_catalog(
+            catalog_path=self._catalog.path,
+            manuals_base=self._manuals_base,
+            storage_path=self._storage_path,
+            reset=False,
+        )
+        return IngestResult(document_count=len(chunk_counts), chunk_counts=chunk_counts)
+
     def confirm_add(
         self,
         pdf_path: Path,

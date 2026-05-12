@@ -77,6 +77,14 @@ class CatalogRepository:
         self._path.parent.mkdir(parents=True, exist_ok=True)
         self._path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
+    def remove_entry(self, doc_id: str) -> bool:
+        entries = self.load()
+        filtered = [e for e in entries if e.id != doc_id]
+        if len(filtered) == len(entries):
+            return False
+        self.save(filtered)
+        return True
+
     def find_by_id(self, doc_id: str) -> ManualEntry | None:
         for e in self.load():
             if e.id == doc_id:

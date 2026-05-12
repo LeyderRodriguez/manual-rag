@@ -8,27 +8,13 @@ import sys
 from pathlib import Path
 
 from src.core.models import Answer
-from src.infrastructure.storage.catalog import CatalogRepository
 from src.services.manual_service import ManualService
 from src.services.rag_service import RAGService
 
 
-def _load_manufacturers() -> list[dict]:
-    """Return sorted list of {manufacturer, equipment_types, count} from catalog."""
-    catalog = CatalogRepository().load()
-    seen: dict[str, dict] = {}
-    for entry in catalog:
-        mfr = entry.manufacturer
-        if mfr not in seen:
-            seen[mfr] = {"manufacturer": mfr, "equipment_types": set(), "count": 0}
-        seen[mfr]["equipment_types"].add(entry.equipment_type)
-        seen[mfr]["count"] += 1
-    return list(seen.values())
-
-
-def _select_manufacturer() -> str | None:
+def _select_manufacturer(service: RAGService) -> str | None:
     """Show manufacturer selector. Returns selected manufacturer or None for all."""
-    manufacturers = _load_manufacturers()
+    manufacturers = service.list_manufacturers()
 
     print("\n¿Sobre qué equipo quieres consultar?")
     for i, mfr in enumerate(manufacturers, 1):
@@ -73,7 +59,7 @@ def run_interactive(
     k: int,
     manufacturer: str | None = None,
 ) -> None:
-    current = manufacturer if manufacturer is not None else _select_manufacturer()
+    current = manufacturer if manufacturer is not None else _select_manufacturer(service)
 
     print(f"\nConsultando: {_scope_label(current)}")
     print("\nEscribe tu pregunta, /equipo para cambiar, o 'exit' / Ctrl+C para salir.")
@@ -94,7 +80,7 @@ def run_interactive(
             print("Bye.")
             sys.exit(0)
         if question.lower() == "/equipo":
-            current = _select_manufacturer()
+            current = _select_manufacturer(service)
             continue
 
         answer = service.query(question, manufacturer=current)

@@ -3,47 +3,45 @@
 ## Project
 
 RAG system for querying technical manuals (Nachi, Siemens, MindVision).  
-Stack: UV · Python 3.12.13 · LlamaIndex · ChromaDB · Groq (llama-3.3-70b-versatile)
+Stack: UV · Python 3.12.13 · LlamaIndex · ChromaDB · Groq
 
-## Where things live
+## Architecture
 
-- Stack and architecture decisions → `docs/decisions/`
-- Retrieval benchmark results → `docs/decisions/retrieval_quality.md`
-- Manual catalog → `data/_metadata/index.json`
-- Eval Q&A set → `data/eval/qa_set.json`
+Hexagonal / ports-and-adapters:
 
-## Quality gate
+| Layer          | Dir                   | Imports from                       |
+| -------------- | --------------------- | ---------------------------------- |
+| Core           | `src/core/`           | nothing in the project             |
+| Services       | `src/services/`       | core, infrastructure               |
+| Infrastructure | `src/infrastructure/` | core, LlamaIndex, ChromaDB, Groq   |
+| Adapters       | `src/adapters/`       | services only (NOT infrastructure) |
 
-After touching ingestion or chunk config, run and report Hit@3:
+## Commands
 
 ```bash
-PYTHONPATH=. uv run python scripts/eval_retrieval.py --no-llm
+uv run python main.py                    # CLI
+uv run uvicorn src.adapters.api.main:app --reload  # API (port 8000)
+uv run python main.py ingest [--reset]   # re-index PDFs
 ```
 
-Report any regression.
-
-## Adding a manual — future flow
-
-Once Phase 2 (ingestion automation) is implemented, the flow will be:
-```
-PYTHONPATH=. uv run python scripts/add_manual.py path/to/manual.pdf
-```
-
-See `docs/decisions/ingestion_automation.md` for implementation plan.
-
-## Adding a manual — current (manual)
-
-1. Place PDF in `data/manuals/{equipment_type}/{manufacturer}/`
-2. Add entry to `data/_metadata/index.json`
-3. `PYTHONPATH=. uv run python scripts/run_ingest.py`
-
-No code changes required.
-
-## Code guidelines
+## Code conventions
 
 - Type hints on all public functions
 - Dependency injection — pass deps as parameters, no module-level globals
 - No hardcoded paths or API keys — use `.env`
 - No silent `except` blocks
-- PDFs and `storage/` are local only, never committed
-- Eval scripts require `PYTHONPATH=.` prefix
+- Schema Pydantic models in `src/adapters/api/schemas/`, separate from domain models in `src/core/`
+- Service wiring in `src/adapters/api/deps.py` via `@lru_cache`
+
+## Gotchas
+
+- `doc_id` is auto-generated from filename: `{manufacturer}_{equipment_type}_{stem}`, NOT from the `title` field
+- `source` metadata key is reserved by PyMuPDFReader for page number (int). Use `doc_id` for document identifier
+- PDFs uploaded via API go to `storage/tmp/{uuid}/{filename}` and are cleaned on server startup
+- `POST /ingest` without `reset` is enough after deletions — UPSERTS_AND_DELETE removes orphaned chunks automatically. Only use `reset: true` to wipe and re-embed everything from scratch.
+
+## When to consult docs
+
+- Prior architecture decisions → `docs/decisions/`
+- Before modifying retrieval → `docs/decisions/stack_decisions.md`
+- API spec → `docs/decisions/api_adapter.md`

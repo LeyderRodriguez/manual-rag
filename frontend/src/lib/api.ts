@@ -2,8 +2,22 @@ import axios from 'axios'
 
 const api = axios.create({
   baseURL: '/api',
-  timeout: 120_000,
+  timeout: 30_000,
 })
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const detail = error.response?.data?.detail
+    if (detail) {
+      const message = Array.isArray(detail)
+        ? detail.map((e: { msg: string }) => e.msg).join('; ')
+        : detail
+      return Promise.reject(new Error(message))
+    }
+    return Promise.reject(error)
+  },
+)
 
 export interface SourceOut {
   doc_id: string
@@ -57,10 +71,11 @@ export interface IngestResponse {
 }
 
 export async function query(question: string, manufacturer?: string) {
-  const { data } = await api.post<QueryResponse>('/query', {
-    question,
-    manufacturer: manufacturer || null,
-  })
+  const { data } = await api.post<QueryResponse>(
+    '/query',
+    { question, manufacturer: manufacturer || null },
+    { timeout: 120_000 },
+  )
   return data
 }
 
@@ -89,7 +104,11 @@ export async function confirmDocument(payload: {
   title: string
   description: string
 }) {
-  const { data } = await api.post<ConfirmResponse>('/documents/confirm', payload)
+  const { data } = await api.post<ConfirmResponse>(
+    '/documents/confirm',
+    payload,
+    { timeout: 120_000 },
+  )
   return data
 }
 
@@ -99,7 +118,11 @@ export async function deleteDocument(docId: string) {
 }
 
 export async function ingest(reset = false) {
-  const { data } = await api.post<IngestResponse>('/ingest', { reset })
+  const { data } = await api.post<IngestResponse>(
+    '/ingest',
+    { reset },
+    { timeout: 300_000 },
+  )
   return data
 }
 

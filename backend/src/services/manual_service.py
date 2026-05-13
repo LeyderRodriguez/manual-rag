@@ -47,7 +47,7 @@ class ManualService:
         )
 
     def delete_document(self, doc_id: str) -> IngestResult:
-        """Remove a document from catalog, delete its PDF, and re-sync ChromaDB."""
+        """Remove a document from catalog, delete its PDF, and remove its chunks from ChromaDB."""
         entry = self._catalog.find_by_id(doc_id)
         if entry is None:
             raise ValueError(f"Document '{doc_id}' not found in catalog.")
@@ -58,15 +58,18 @@ class ManualService:
 
         self._catalog.remove_entry(doc_id)
 
-        from src.infrastructure.ingestion.pipeline import ingest_catalog
+        from src.infrastructure.ingestion.pipeline import delete_from_store
 
-        chunk_counts = ingest_catalog(
-            catalog_path=self._catalog.path,
-            manuals_base=self._manuals_base,
+        status = delete_from_store(
+            doc_id=doc_id,
             storage_path=self._storage_path,
-            reset=False,
         )
-        return IngestResult(document_count=len(chunk_counts), chunk_counts=chunk_counts)
+
+        remaining_docs = self._catalog.load()
+        return IngestResult(
+            document_count=len(remaining_docs),
+            chunk_counts={"_total": status["remaining_total"]},
+        )
 
     def confirm_add(
         self,
@@ -120,18 +123,26 @@ class ManualService:
             description=metadata.description,
         )
 
+        from src.infrastructure.ingestion.pipeline import ingest_single
+
+        try:
+            chunk_counts = ingest_single(
+                pdf_path=target_path,
+                metadata={
+                    "id": entry.id,
+                    "manufacturer": entry.manufacturer,
+                    "equipment_type": entry.equipment_type,
+                    "language": entry.language,
+                },
+                storage_path=self._storage_path,
+            )
+        except Exception:
+            target_path.unlink(missing_ok=True)
+            raise
+
         self._catalog.add_entry(entry)
 
-        from src.infrastructure.ingestion.pipeline import ingest_catalog
-
-        chunk_counts = ingest_catalog(
-            catalog_path=self._catalog.path,
-            manuals_base=self._manuals_base,
-            storage_path=self._storage_path,
-            reset=False,
-        )
-
         return IngestResult(
-            document_count=len(chunk_counts),
+            document_count=1,
             chunk_counts=chunk_counts,
         )

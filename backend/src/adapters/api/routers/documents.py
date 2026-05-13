@@ -125,9 +125,9 @@ def confirm(
         result = manual_svc.confirm_add(tmp_path, metadata)
     except ValueError as e:
         raise HTTPException(status_code=409, detail=str(e)) from e
-    finally:
-        shutil.rmtree(tmp_path.parent, ignore_errors=True)
-        del temp_store[req.temp_id]
+
+    shutil.rmtree(tmp_path.parent, ignore_errors=True)
+    del temp_store[req.temp_id]
 
     return ConfirmResponse(
         document_count=result.document_count,

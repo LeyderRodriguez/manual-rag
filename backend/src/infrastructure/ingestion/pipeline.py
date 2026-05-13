@@ -32,6 +32,19 @@ CHUNK_OVERLAP = 51
 
 _DOCSTORE_FILENAME = "docstore.json"
 
+_embedding_model: HuggingFaceEmbedding | None = None
+
+
+def get_embedding_model() -> HuggingFaceEmbedding:
+    global _embedding_model
+    if _embedding_model is None:
+        _embedding_model = HuggingFaceEmbedding(
+            model_name=EMBEDDING_MODEL,
+            query_instruction="query: ",
+            text_instruction="passage: ",
+        )
+    return _embedding_model
+
 
 def _load_catalog(catalog_path: Path) -> list[dict]:
     return json.loads(catalog_path.read_text())["manuals"]
@@ -40,6 +53,7 @@ def _load_catalog(catalog_path: Path) -> list[dict]:
 def _build_pipeline(
     vector_store: ChromaVectorStore,
     docstore: SimpleDocumentStore,
+    strategy: DocstoreStrategy = DocstoreStrategy.UPSERTS_AND_DELETE,
 ) -> IngestionPipeline:
     return IngestionPipeline(
         transformations=[
@@ -47,15 +61,11 @@ def _build_pipeline(
                 chunk_size=CHUNK_SIZE,
                 chunk_overlap=CHUNK_OVERLAP,
             ),
-            HuggingFaceEmbedding(
-                model_name=EMBEDDING_MODEL,
-                query_instruction="query: ",
-                text_instruction="passage: ",
-            ),
+            get_embedding_model(),
         ],
         vector_store=vector_store,
         docstore=docstore,
-        docstore_strategy=DocstoreStrategy.UPSERTS_AND_DELETE,
+        docstore_strategy=strategy,
     )
 
 
@@ -153,3 +163,84 @@ def ingest_catalog(
 
     docstore.persist(persist_path=str(docstore_path))
     return results
+
+
+def ingest_single(
+    pdf_path: Path,
+    metadata: dict,
+    storage_path: Path,
+) -> dict[str, int]:
+    """Ingest a single document into ChromaDB.
+
+    Unlike ingest_catalog(), this only processes the given document
+    and does not re-load or re-embed existing documents.
+    Uses DocstoreStrategy.UPSERTS to avoid deleting existing entries.
+    """
+    storage_path.mkdir(parents=True, exist_ok=True)
+    chroma_path = storage_path / "chroma"
+    docstore_path = storage_path / _DOCSTORE_FILENAME
+
+    client = chromadb.PersistentClient(path=str(chroma_path))
+    collection = client.get_or_create_collection(
+        name=COLLECTION_NAME,
+        metadata={"hnsw:space": "cosine"},
+    )
+    vector_store = ChromaVectorStore(chroma_collection=collection)
+
+    docstore = (
+        SimpleDocumentStore.from_persist_path(str(docstore_path))
+        if docstore_path.exists()
+        else SimpleDocumentStore()
+    )
+
+    pipeline = _build_pipeline(
+        vector_store=vector_store,
+        docstore=docstore,
+        strategy=DocstoreStrategy.UPSERTS,
+    )
+
+    docs = _load_pdf(pdf_path, metadata)
+    doc_id = metadata.get("id", "?")
+    print(f"  [LOAD] {doc_id} ({pdf_path.name})")
+
+    nodes = pipeline.run(documents=docs, show_progress=False)
+
+    chunk_count = 0
+    for node in nodes:
+        if node.metadata.get("doc_id", "") == doc_id:
+            chunk_count += 1
+
+    print(f"  {doc_id}: {chunk_count} chunks")
+
+    docstore.persist(persist_path=str(docstore_path))
+    return {doc_id: chunk_count}
+
+
+def delete_from_store(
+    doc_id: str,
+    storage_path: Path,
+) -> dict:
+    """Delete all chunks for a document from ChromaDB.
+
+    Returns status dict with deleted_count and remaining_total.
+
+    Does NOT modify the docstore — stale entries are harmless
+    and self-heal on the next ingest_catalog() via UPSERTS_AND_DELETE.
+    """
+    chroma_path = storage_path / "chroma"
+    client = chromadb.PersistentClient(path=str(chroma_path))
+    collection = client.get_or_create_collection(
+        name=COLLECTION_NAME,
+        metadata={"hnsw:space": "cosine"},
+    )
+
+    existing = collection.get(where={"source_doc": doc_id})
+    deleted_count = len(existing["ids"]) if existing["ids"] else 0
+
+    if deleted_count > 0:
+        collection.delete(where={"source_doc": doc_id})
+
+    remaining_total = collection.count()
+
+    print(f"  [DELETE] {doc_id}: {deleted_count} chunks removed, {remaining_total} remaining")
+    return {"deleted": deleted_count, "remaining_total": remaining_total}

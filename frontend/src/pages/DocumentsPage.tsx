@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useDocuments, useDeleteDocument } from '@/features/documents/useDocuments'
+import { useDocuments, useDeleteDocument, useReSyncIndex } from '@/features/documents/useDocuments'
 import type { DocumentOut } from '@/lib/api'
 
 export default function DocumentsPage() {
   const navigate = useNavigate()
   const { data: documents, isLoading, isError } = useDocuments()
   const deleteMutation = useDeleteDocument()
+  const resyncMutation = useReSyncIndex()
 
   const [search, setSearch] = useState('')
   const [pendingDelete, setPendingDelete] = useState<DocumentOut | null>(null)
@@ -35,15 +36,27 @@ export default function DocumentsPage() {
           <h2 className="text-2xl font-black text-primary">Technical Documents</h2>
           <p className="text-sm text-on-surface-variant">Manage and index your technical repository.</p>
         </div>
-        <button
-          onClick={() => navigate('/documents/add')}
-          className="bg-primary text-on-primary px-6 py-2.5 rounded-full font-bold flex items-center gap-2 blue-glow hover:brightness-110 transition-all text-sm"
-        >
-          <span className="material-symbols-outlined text-[18px]" style={{ fontVariationSettings: "'FILL' 1" }}>
-            cloud_upload
-          </span>
-          Add Manual
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => resyncMutation.mutate()}
+            disabled={resyncMutation.isPending}
+            className="border border-outline-variant text-on-surface-variant px-5 py-2.5 rounded-full font-bold flex items-center gap-2 hover:bg-surface-container-high transition-all text-sm disabled:opacity-40"
+          >
+            <span className="material-symbols-outlined text-[18px]">
+              {resyncMutation.isPending ? 'progress_activity' : 'sync'}
+            </span>
+            {resyncMutation.isPending ? 'Syncing...' : 'Re-sync Index'}
+          </button>
+          <button
+            onClick={() => navigate('/documents/add')}
+            className="bg-primary text-on-primary px-6 py-2.5 rounded-full font-bold flex items-center gap-2 blue-glow hover:brightness-110 transition-all text-sm"
+          >
+            <span className="material-symbols-outlined text-[18px]" style={{ fontVariationSettings: "'FILL' 1" }}>
+              cloud_upload
+            </span>
+            Add Manual
+          </button>
+        </div>
       </header>
 
       {/* Stats */}

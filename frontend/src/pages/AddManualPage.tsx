@@ -70,7 +70,7 @@ export default function AddManualPage() {
   const confirmMutation = useConfirmDocument()
 
   function handleFile(f: File) {
-    if (!f.name.endsWith('.pdf')) {
+    if (!f.name.toLowerCase().endsWith('.pdf')) {
       alert('Only PDF files are supported. Please select a .pdf file.')
       return
     }

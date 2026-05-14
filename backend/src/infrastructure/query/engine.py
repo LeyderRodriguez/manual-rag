@@ -11,7 +11,6 @@ so the LLM receives attributed context and can cite sources precisely.
 import os
 
 from llama_index.core import VectorStoreIndex
-from llama_index.core.postprocessor import SimilarityPostprocessor
 from llama_index.core.postprocessor.types import BaseNodePostprocessor
 from llama_index.core.query_engine import RetrieverQueryEngine
 from llama_index.core.response_synthesizers import get_response_synthesizer
@@ -89,7 +88,6 @@ def _build_engine(
         retriever=retriever,
         response_synthesizer=synthesizer,
         node_postprocessors=[
-            SimilarityPostprocessor(similarity_cutoff=0.4),
             SentenceTransformerRerank(model=_RERANKER_MODEL, top_n=_RERANK_TOP_N),
             SourceAttributionPostprocessor(),
         ],

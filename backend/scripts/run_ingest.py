@@ -1,4 +1,4 @@
-"""Ingest all PDFs from the catalog into ChromaDB.
+"""Ingest all PDFs from the catalog into Qdrant.
 
 Skips documents whose content has not changed since the last run.
 
@@ -17,7 +17,7 @@ def main() -> None:
     parser.add_argument(
         "--reset",
         action="store_true",
-        help="Wipe ChromaDB and docstore, then re-index everything from scratch",
+        help="Wipe Qdrant and docstore, then re-index everything from scratch",
     )
     args = parser.parse_args()
 

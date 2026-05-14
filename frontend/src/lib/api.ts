@@ -126,9 +126,4 @@ export async function ingest(reset = false) {
   return data
 }
 
-export async function healthCheck() {
-  const { data } = await api.get<{ status: string }>('/health')
-  return data
-}
-
 export default api

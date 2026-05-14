@@ -56,7 +56,7 @@ def run_eval(k: int, run_llm: bool, qa_set: list[dict]) -> None:
     from llama_index.core.retrievers import VectorIndexRetriever
     from src.infrastructure.storage.store import get_index
 
-    index = get_index(STORAGE_PATH)
+    index = get_index()
     retriever = VectorIndexRetriever(index=index, similarity_top_k=k)
     llm_engine = None
     if run_llm:

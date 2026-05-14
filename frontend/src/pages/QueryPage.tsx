@@ -2,7 +2,23 @@ import { useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { useQueryRag } from '@/features/query/useQueryRag'
 import { useManufacturers } from '@/features/documents/useDocuments'
-import type { QueryResponse } from '@/lib/api'
+import type { QueryResponse, SourceOut } from '@/lib/api'
+
+type ConfidenceLevel = 'high' | 'medium' | 'low'
+
+function getConfidence(sources: SourceOut[]): ConfidenceLevel {
+  if (sources.length === 0) return 'low'
+  const strongSources = sources.filter(s => s.score > 2.0).length
+  if (strongSources >= 2) return 'high'
+  if (strongSources >= 1) return 'medium'
+  return 'low'
+}
+
+const CONFIDENCE_CONFIG: Record<ConfidenceLevel, { label: string; classes: string; icon: string }> = {
+  high:   { label: 'High confidence',   classes: 'bg-green-500/10 text-green-400 border-green-500/20',  icon: 'verified' },
+  medium: { label: 'Medium confidence', classes: 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20', icon: 'info' },
+  low:    { label: 'Low confidence',    classes: 'bg-red-500/10 text-red-400 border-red-500/20',         icon: 'warning' },
+}
 import {
   Tooltip,
   TooltipContent,
@@ -36,6 +52,11 @@ export default function QueryPage() {
     <div className="flex flex-col flex-1 min-h-screen">
       {/* Main content: welcome or results */}
       <div className="flex-1 flex flex-col items-center justify-center px-8 pb-4 overflow-y-auto scrollbar-thin">
+        {ragMutation.isError && (
+          <p className="text-error text-sm text-center mb-4">
+            Error: {ragMutation.error.message}
+          </p>
+        )}
         {!result ? (
           <div className="max-w-xl w-full text-center space-y-6">
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-primary/10">
@@ -60,8 +81,20 @@ export default function QueryPage() {
                     auto_awesome
                   </span>
                 </div>
-                <div className="text-sm text-on-surface leading-relaxed prose prose-invert max-w-none flex-1 min-w-0">
-                  <ReactMarkdown>{result.answer}</ReactMarkdown>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm text-on-surface leading-relaxed prose prose-invert max-w-none">
+                    <ReactMarkdown>{result.answer}</ReactMarkdown>
+                  </div>
+                  {(() => {
+                    const level = getConfidence(result.sources)
+                    const cfg = CONFIDENCE_CONFIG[level]
+                    return (
+                      <div className={`inline-flex items-center gap-1.5 mt-3 px-2.5 py-1 rounded-full border text-[11px] font-bold tracking-widest uppercase ${cfg.classes}`}>
+                        <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>{cfg.icon}</span>
+                        {cfg.label}
+                      </div>
+                    )
+                  })()}
                 </div>
               </div>
 
@@ -73,7 +106,7 @@ export default function QueryPage() {
                     Referenced Sources
                   </h4>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    {result.sources.map((src) => (
+                    {result.sources.map((src, idx) => (
                       <div
                         key={src.doc_id}
                         className="p-3 rounded-xl bg-surface-container-low border border-outline-variant/30"
@@ -87,11 +120,11 @@ export default function QueryPage() {
                             </TooltipTrigger>
                             <TooltipContent className="bg-surface-container-high text-on-surface text-xs border border-outline-variant/30">
                               <p className="break-all">{src.doc_id}</p>
-                              <p className="text-on-surface-variant mt-1">Page {src.page} — {(src.score * 100).toFixed(0)}% relevance</p>
+                              <p className="text-on-surface-variant mt-1">Page {src.page}</p>
                             </TooltipContent>
                           </Tooltip>
                           <span className="bg-primary/10 text-primary text-[10px] px-2 py-0.5 rounded-full font-bold">
-                            {(src.score * 100).toFixed(0)}%
+                            #{idx + 1}
                           </span>
                         </div>
                         <p className="text-xs tracking-widest uppercase text-on-surface-variant mt-1 opacity-60">
@@ -103,13 +136,6 @@ export default function QueryPage() {
                 </div>
               )}
             </div>
-
-            {/* Error */}
-            {ragMutation.isError && (
-              <p className="text-error text-sm text-center">
-                Error: {ragMutation.error.message}
-              </p>
-            )}
           </div>
         )}
       </div>

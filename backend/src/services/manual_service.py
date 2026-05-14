@@ -55,19 +55,19 @@ class ManualService:
         if entry is None:
             raise ValueError(f"Document '{doc_id}' not found in catalog.")
 
-        pdf_path = self._manuals_base / entry.path
-        if pdf_path.exists():
-            pdf_path.unlink()
-            self._cleanup_empty_parents(pdf_path)
-
-        self._catalog.remove_entry(doc_id)
-
         from src.infrastructure.ingestion.pipeline import delete_from_store
 
         status = delete_from_store(
             doc_id=doc_id,
             storage_path=self._storage_path,
         )
+
+        self._catalog.remove_entry(doc_id)
+
+        pdf_path = self._manuals_base / entry.path
+        if pdf_path.exists():
+            pdf_path.unlink()
+            self._cleanup_empty_parents(pdf_path)
 
         remaining_docs = self._catalog.load()
         return IngestResult(
@@ -158,7 +158,17 @@ class ManualService:
             target_path.unlink(missing_ok=True)
             raise
 
-        self._catalog.add_entry(entry)
+        try:
+            self._catalog.add_entry(entry)
+        except Exception:
+            from src.infrastructure.ingestion.pipeline import delete_from_store
+
+            delete_from_store(
+                doc_id=entry.id,
+                storage_path=self._storage_path,
+            )
+            target_path.unlink(missing_ok=True)
+            raise
 
         return IngestResult(
             document_count=1,

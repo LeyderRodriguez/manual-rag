@@ -84,7 +84,7 @@ def main() -> None:
     ragas_model = args.ragas_model
     print(f"Evaluating {len(qa_set)} questions  |  engine: {args.model}  |  ragas: {ragas_model}  |  k={args.k}\n")
 
-    index = get_index(STORAGE_PATH)
+    index = get_index()
     engine = build_query_engine(index, k=args.k, model=args.model)
 
     # RAGAS uses a separate model to avoid competing for the same Groq rate limit bucket.

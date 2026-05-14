@@ -14,6 +14,7 @@ Deduplication: DocstoreStrategy.UPSERTS_AND_DELETE means:
 """
 
 import json
+import os
 from pathlib import Path
 
 from llama_index.core import SimpleDirectoryReader
@@ -24,6 +25,8 @@ from llama_index.embeddings.huggingface import HuggingFaceEmbedding
 from llama_index.readers.file import PyMuPDFReader
 from llama_index.vector_stores.qdrant import QdrantVectorStore
 from qdrant_client import QdrantClient, models
+
+QDRANT_URL = os.getenv("QDRANT_URL", "http://localhost:6333")
 
 EMBEDDING_MODEL = "intfloat/multilingual-e5-small"
 COLLECTION_NAME = "manuals"
@@ -98,10 +101,9 @@ def ingest_catalog(
     Returns a dict of {source_id: chunk_count} for each indexed document.
     """
     storage_path.mkdir(parents=True, exist_ok=True)
-    qdrant_path = storage_path / "qdrant"
     docstore_path = storage_path / _DOCSTORE_FILENAME
 
-    client = QdrantClient(path=str(qdrant_path))
+    client = QdrantClient(url=QDRANT_URL)
 
     if reset:
         try:
@@ -172,10 +174,9 @@ def ingest_single(
     Uses DocstoreStrategy.UPSERTS to avoid deleting existing entries.
     """
     storage_path.mkdir(parents=True, exist_ok=True)
-    qdrant_path = storage_path / "qdrant"
     docstore_path = storage_path / _DOCSTORE_FILENAME
 
-    client = QdrantClient(path=str(qdrant_path))
+    client = QdrantClient(url=QDRANT_URL)
     vector_store = QdrantVectorStore(client=client, collection_name=COLLECTION_NAME)
 
     docstore = (
@@ -215,11 +216,10 @@ def delete_from_store(
 
     Returns status dict with deleted_count and remaining_total.
 
-    Does NOT modify the docstore — stale entries are harmless
-    and self-heal on the next ingest_catalog() via UPSERTS_AND_DELETE.
+    Also removes the document from the docstore to prevent hash-dedup from
+    skipping a future re-add of the same content.
     """
-    qdrant_path = storage_path / "qdrant"
-    client = QdrantClient(path=str(qdrant_path))
+    client = QdrantClient(url=QDRANT_URL)
 
     _doc_filter = models.Filter(
         must=[models.FieldCondition(
@@ -242,6 +242,15 @@ def delete_from_store(
         )
 
     remaining_total = client.count(collection_name=COLLECTION_NAME, exact=True).count
+
+    docstore_path = storage_path / _DOCSTORE_FILENAME
+    if docstore_path.exists():
+        try:
+            docstore = SimpleDocumentStore.from_persist_path(str(docstore_path))
+            if docstore.delete_document(doc_id):
+                docstore.persist(persist_path=str(docstore_path))
+        except Exception as e:
+            print(f"  [WARN] Failed to clean docstore for {doc_id}: {e}")
 
     print(f"  [DELETE] {doc_id}: {deleted_count} chunks removed, {remaining_total} remaining")
     return {"deleted": deleted_count, "remaining_total": remaining_total}

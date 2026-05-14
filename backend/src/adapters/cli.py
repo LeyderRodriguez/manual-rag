@@ -1,7 +1,7 @@
 """CLI adapter — interactive loop, one-shot query, add-manual, ingest.
 
 The only imports from the application are RAGService, ManualService, and core models.
-No LlamaIndex, no ChromaDB, no infrastructure details here.
+No LlamaIndex, no Qdrant, no infrastructure details here.
 """
 
 import sys

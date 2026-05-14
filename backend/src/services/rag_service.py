@@ -4,7 +4,7 @@ Orchestrates ingestion and query use cases. Adapters (CLI, API) import
 this module only. They never import from infrastructure or LlamaIndex directly.
 
 This is the boundary that makes swapping infrastructure transparent:
-change ChromaDB → Pinecone or Groq → OpenAI inside infrastructure/,
+change Qdrant → Pinecone or Groq → OpenAI inside infrastructure/,
 and this service — and every adapter — stays untouched.
 
 query() accepts an optional manufacturer parameter. When provided, it uses a
@@ -58,7 +58,7 @@ class RAGService:
             )
             from src.infrastructure.storage.store import get_index
 
-            index = get_index(self._storage_path)
+            index = get_index()
             model = self._model or DEFAULT_MODEL
 
             if manufacturer:

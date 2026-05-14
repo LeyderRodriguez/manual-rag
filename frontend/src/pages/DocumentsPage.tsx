@@ -12,6 +12,7 @@ export default function DocumentsPage() {
   const [search, setSearch] = useState('')
   const [pendingDelete, setPendingDelete] = useState<DocumentOut | null>(null)
   const [deleteError, setDeleteError] = useState('')
+  const [resyncError, setResyncError] = useState('')
 
   const filtered = documents?.filter((d) =>
     [d.title, d.manufacturer, d.equipment_type].some((f) =>
@@ -38,7 +39,12 @@ export default function DocumentsPage() {
         </div>
         <div className="flex items-center gap-3">
           <button
-            onClick={() => resyncMutation.mutate()}
+            onClick={() => {
+              setResyncError('')
+              resyncMutation.mutate(undefined, {
+                onError: (err) => setResyncError(err.message),
+              })
+            }}
             disabled={resyncMutation.isPending}
             className="border border-outline-variant text-on-surface-variant px-5 py-2.5 rounded-full font-bold flex items-center gap-2 hover:bg-surface-container-high transition-all text-sm disabled:opacity-40"
           >
@@ -47,6 +53,9 @@ export default function DocumentsPage() {
             </span>
             {resyncMutation.isPending ? 'Syncing...' : 'Re-sync Index'}
           </button>
+          {resyncError && (
+            <p className="text-error text-xs text-center mt-2">{resyncError}</p>
+          )}
           <button
             onClick={() => navigate('/documents/add')}
             className="bg-primary text-on-primary px-6 py-2.5 rounded-full font-bold flex items-center gap-2 blue-glow hover:brightness-110 transition-all text-sm"

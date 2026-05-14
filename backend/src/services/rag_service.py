@@ -31,7 +31,7 @@ class RAGService:
         self,
         storage_path: Path = STORAGE_PATH,
         model: str | None = None,
-        k: int = 3,
+        k: int = 10,
         permissive: bool = False,
     ) -> None:
         self._storage_path = storage_path
@@ -116,7 +116,7 @@ class RAGService:
         return list(seen.values())
 
     def ingest(self, reset: bool = False) -> IngestResult:
-        """Index all PDFs from the catalog into ChromaDB."""
+        """Index all PDFs from the catalog into Qdrant."""
         from src.infrastructure.ingestion.pipeline import ingest_catalog
 
         chunk_counts = ingest_catalog(

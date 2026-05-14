@@ -1,21 +1,26 @@
-"""ChromaDB vector store and VectorStoreIndex setup for the query layer."""
+"""Qdrant vector store and VectorStoreIndex setup for the query layer."""
 
 from pathlib import Path
 
-import chromadb
 from llama_index.core import VectorStoreIndex
-from llama_index.vector_stores.chroma import ChromaVectorStore
+from llama_index.vector_stores.qdrant import QdrantVectorStore
+from qdrant_client import QdrantClient
 
 from src.infrastructure.ingestion.pipeline import COLLECTION_NAME, get_embedding_model
 
+_client: QdrantClient | None = None
 
-def get_vector_store(storage_path: Path) -> ChromaVectorStore:
-    client = chromadb.PersistentClient(path=str(storage_path / "chroma"))
-    collection = client.get_or_create_collection(
-        name=COLLECTION_NAME,
-        metadata={"hnsw:space": "cosine"},
-    )
-    return ChromaVectorStore(chroma_collection=collection)
+
+def _get_client(storage_path: Path) -> QdrantClient:
+    global _client
+    if _client is None:
+        _client = QdrantClient(path=str(storage_path / "qdrant"))
+    return _client
+
+
+def get_vector_store(storage_path: Path) -> QdrantVectorStore:
+    client = _get_client(storage_path)
+    return QdrantVectorStore(client=client, collection_name=COLLECTION_NAME)
 
 
 def get_index(storage_path: Path) -> VectorStoreIndex:

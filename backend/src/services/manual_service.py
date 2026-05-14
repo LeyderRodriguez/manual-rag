@@ -7,12 +7,15 @@ Two public methods:
 Neither method calls input() or displays UI — that's the adapter's job.
 """
 
+import logging
 import shutil
 from pathlib import Path
 
 from src.core.models import InferredMetadata, IngestResult, ManualEntry
 from src.infrastructure.llm.inference import extract_text_from_pdf, infer_metadata
 from src.infrastructure.storage.catalog import CatalogRepository
+
+logger = logging.getLogger(__name__)
 
 MANUALS_BASE = Path("data/manuals")
 
@@ -47,7 +50,7 @@ class ManualService:
         )
 
     def delete_document(self, doc_id: str) -> IngestResult:
-        """Remove a document from catalog, delete its PDF, and remove its chunks from ChromaDB."""
+        """Remove a document from catalog, delete its PDF, and remove its chunks from Qdrant."""
         entry = self._catalog.find_by_id(doc_id)
         if entry is None:
             raise ValueError(f"Document '{doc_id}' not found in catalog.")
@@ -55,6 +58,7 @@ class ManualService:
         pdf_path = self._manuals_base / entry.path
         if pdf_path.exists():
             pdf_path.unlink()
+            self._cleanup_empty_parents(pdf_path)
 
         self._catalog.remove_entry(doc_id)
 
@@ -70,6 +74,20 @@ class ManualService:
             document_count=len(remaining_docs),
             chunk_counts={"_total": status["remaining_total"]},
         )
+
+    def _cleanup_empty_parents(self, file_path: Path) -> None:
+        """Remove empty ancestor directories up to (but not including) manuals_base."""
+        parent = file_path.parent
+        while parent != self._manuals_base and parent.exists():
+            try:
+                if not any(parent.iterdir()):
+                    parent.rmdir()
+                    parent = parent.parent
+                else:
+                    break
+            except OSError as e:
+                logger.warning("Failed to clean up parent dir %s: %s", parent, e)
+                break
 
     def confirm_add(
         self,

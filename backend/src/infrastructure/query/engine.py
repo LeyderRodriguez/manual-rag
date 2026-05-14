@@ -19,12 +19,16 @@ from llama_index.core.retrievers import VectorIndexRetriever
 from llama_index.core.schema import NodeWithScore, QueryBundle
 from llama_index.core.vector_stores.types import MetadataFilter, MetadataFilters
 from llama_index.llms.groq import Groq
+from llama_index.postprocessor.sbert_rerank import SentenceTransformerRerank
 
 from src.infrastructure.query.prompts import PERMISSIVE, STRICT
 
 DEFAULT_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
 _TEMPERATURE = 0.1
 _MAX_TOKENS = 1024
+_RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+_RERANK_TOP_N = 3
+_RETRIEVE_K = 10  # retrieve more, rerank down to _RERANK_TOP_N
 _SYSTEM_PROMPT = (
     "You are a technical assistant for industrial equipment manuals. "
     "Always respond in the same language as the user's question, "
@@ -86,6 +90,7 @@ def _build_engine(
         response_synthesizer=synthesizer,
         node_postprocessors=[
             SimilarityPostprocessor(similarity_cutoff=0.4),
+            SentenceTransformerRerank(model=_RERANKER_MODEL, top_n=_RERANK_TOP_N),
             SourceAttributionPostprocessor(),
         ],
     )
@@ -93,7 +98,7 @@ def _build_engine(
 
 def build_full_engine(
     index: VectorStoreIndex,
-    k: int = 3,
+    k: int = _RETRIEVE_K,
     permissive: bool = False,
     model: str = DEFAULT_MODEL,
 ) -> RetrieverQueryEngine:
@@ -104,12 +109,12 @@ def build_full_engine(
 def build_manufacturer_engine(
     index: VectorStoreIndex,
     manufacturer: str,
-    k: int = 3,
+    k: int = _RETRIEVE_K,
     permissive: bool = False,
     model: str = DEFAULT_MODEL,
 ) -> RetrieverQueryEngine:
     """Vector search scoped to one manufacturer — no router LLM call."""
     filters = MetadataFilters(
-        filters=[MetadataFilter(key="manufacturer", value=manufacturer)]
+        filters=[MetadataFilter(key="manufacturer", value=manufacturer.lower())]
     )
     return _build_engine(index=index, k=k, permissive=permissive, model=model, filters=filters)

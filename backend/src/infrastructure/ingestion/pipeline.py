@@ -1,29 +1,29 @@
-"""Ingestion pipeline: PDF → chunks → embeddings → ChromaDB.
+"""Ingestion pipeline: PDF → chunks → embeddings → Qdrant.
 
 Uses LlamaIndex IngestionPipeline with:
   - PyMuPDFReader        for PDF extraction (page-level documents)
   - SentenceSplitter     for chunking (token-aware, with overlap)
   - HuggingFaceEmbedding for intfloat/multilingual-e5-small embeddings
-  - ChromaVectorStore    for persistence
+  - QdrantVectorStore    for persistence (local embedded, cosine similarity)
   - SimpleDocumentStore  for deduplication across runs (skip unchanged docs)
 
 Deduplication: DocstoreStrategy.UPSERTS_AND_DELETE means:
   - Unchanged docs → skipped (no re-embedding)
   - Changed docs   → re-embedded and updated
-  - Removed docs   → deleted from ChromaDB
+  - Removed docs   → deleted from Qdrant
 """
 
 import json
 from pathlib import Path
 
-import chromadb
 from llama_index.core import SimpleDirectoryReader
 from llama_index.core.ingestion import DocstoreStrategy, IngestionPipeline
 from llama_index.core.node_parser import SentenceSplitter
 from llama_index.core.storage.docstore import SimpleDocumentStore
 from llama_index.embeddings.huggingface import HuggingFaceEmbedding
 from llama_index.readers.file import PyMuPDFReader
-from llama_index.vector_stores.chroma import ChromaVectorStore
+from llama_index.vector_stores.qdrant import QdrantVectorStore
+from qdrant_client import QdrantClient, models
 
 EMBEDDING_MODEL = "intfloat/multilingual-e5-small"
 COLLECTION_NAME = "manuals"
@@ -51,7 +51,7 @@ def _load_catalog(catalog_path: Path) -> list[dict]:
 
 
 def _build_pipeline(
-    vector_store: ChromaVectorStore,
+    vector_store: QdrantVectorStore,
     docstore: SimpleDocumentStore,
     strategy: DocstoreStrategy = DocstoreStrategy.UPSERTS_AND_DELETE,
 ) -> IngestionPipeline:
@@ -75,7 +75,7 @@ def _load_pdf(pdf_path: Path, metadata: dict) -> list:
         file_extractor={".pdf": PyMuPDFReader()},
         file_metadata=lambda _: {
             "doc_id": metadata["id"],       # display / attribution
-            "source_doc": metadata["id"],   # ChromaDB-safe filter key (doc_id is reserved by LlamaIndex)
+            "source_doc": metadata["id"],   # filter key (doc_id is reserved by LlamaIndex)
             "manufacturer": metadata["manufacturer"],
             "equipment_type": metadata["equipment_type"],
             "language": metadata["language"],
@@ -90,33 +90,28 @@ def ingest_catalog(
     storage_path: Path,
     reset: bool = False,
 ) -> dict[str, int]:
-    """Ingest all manuals listed in the catalog into ChromaDB.
+    """Ingest all manuals listed in the catalog into Qdrant.
 
     Skips documents whose content has not changed since the last run.
-    Use reset=True to wipe ChromaDB and the docstore and re-index from scratch.
+    Use reset=True to wipe Qdrant and the docstore and re-index from scratch.
 
     Returns a dict of {source_id: chunk_count} for each indexed document.
     """
     storage_path.mkdir(parents=True, exist_ok=True)
-    chroma_path = storage_path / "chroma"
+    qdrant_path = storage_path / "qdrant"
     docstore_path = storage_path / _DOCSTORE_FILENAME
 
+    client = QdrantClient(path=str(qdrant_path))
+
     if reset:
-        client = chromadb.PersistentClient(path=str(chroma_path))
         try:
             client.delete_collection(COLLECTION_NAME)
-            print("  [RESET] ChromaDB collection deleted.")
+            print("  [RESET] Qdrant collection deleted.")
         except Exception as e:
             print(f"  [RESET] Warning: could not delete collection: {e}")
         docstore_path.unlink(missing_ok=True)
         print("  [RESET] Docstore cleared.")
-
-    client = chromadb.PersistentClient(path=str(chroma_path))
-    collection = client.get_or_create_collection(
-        name=COLLECTION_NAME,
-        metadata={"hnsw:space": "cosine"},
-    )
-    vector_store = ChromaVectorStore(chroma_collection=collection)
+    vector_store = QdrantVectorStore(client=client, collection_name=COLLECTION_NAME)
 
     docstore = (
         SimpleDocumentStore.from_persist_path(str(docstore_path))
@@ -170,22 +165,18 @@ def ingest_single(
     metadata: dict,
     storage_path: Path,
 ) -> dict[str, int]:
-    """Ingest a single document into ChromaDB.
+    """Ingest a single document into Qdrant.
 
     Unlike ingest_catalog(), this only processes the given document
     and does not re-load or re-embed existing documents.
     Uses DocstoreStrategy.UPSERTS to avoid deleting existing entries.
     """
     storage_path.mkdir(parents=True, exist_ok=True)
-    chroma_path = storage_path / "chroma"
+    qdrant_path = storage_path / "qdrant"
     docstore_path = storage_path / _DOCSTORE_FILENAME
 
-    client = chromadb.PersistentClient(path=str(chroma_path))
-    collection = client.get_or_create_collection(
-        name=COLLECTION_NAME,
-        metadata={"hnsw:space": "cosine"},
-    )
-    vector_store = ChromaVectorStore(chroma_collection=collection)
+    client = QdrantClient(path=str(qdrant_path))
+    vector_store = QdrantVectorStore(client=client, collection_name=COLLECTION_NAME)
 
     docstore = (
         SimpleDocumentStore.from_persist_path(str(docstore_path))
@@ -220,27 +211,37 @@ def delete_from_store(
     doc_id: str,
     storage_path: Path,
 ) -> dict:
-    """Delete all chunks for a document from ChromaDB.
+    """Delete all chunks for a document from Qdrant by payload filter.
 
     Returns status dict with deleted_count and remaining_total.
 
     Does NOT modify the docstore — stale entries are harmless
     and self-heal on the next ingest_catalog() via UPSERTS_AND_DELETE.
     """
-    chroma_path = storage_path / "chroma"
-    client = chromadb.PersistentClient(path=str(chroma_path))
-    collection = client.get_or_create_collection(
-        name=COLLECTION_NAME,
-        metadata={"hnsw:space": "cosine"},
+    qdrant_path = storage_path / "qdrant"
+    client = QdrantClient(path=str(qdrant_path))
+
+    _doc_filter = models.Filter(
+        must=[models.FieldCondition(
+            key="source_doc",
+            match=models.MatchValue(value=doc_id),
+        )]
     )
 
-    existing = collection.get(where={"source_doc": doc_id})
-    deleted_count = len(existing["ids"]) if existing["ids"] else 0
+    count_result = client.count(
+        collection_name=COLLECTION_NAME,
+        count_filter=_doc_filter,
+        exact=True,
+    )
+    deleted_count = count_result.count
 
     if deleted_count > 0:
-        collection.delete(where={"source_doc": doc_id})
+        client.delete(
+            collection_name=COLLECTION_NAME,
+            points_selector=models.FilterSelector(filter=_doc_filter),
+        )
 
-    remaining_total = collection.count()
+    remaining_total = client.count(collection_name=COLLECTION_NAME, exact=True).count
 
     print(f"  [DELETE] {doc_id}: {deleted_count} chunks removed, {remaining_total} remaining")
     return {"deleted": deleted_count, "remaining_total": remaining_total}

@@ -103,7 +103,7 @@ def run_once(
 
 
 def run_ingest(service: RAGService, reset: bool = False) -> None:
-    """Re-index all PDFs from the catalog into ChromaDB."""
+    """Re-index all PDFs from the catalog into Qdrant."""
     print("Starting ingestion...\n")
     result = service.ingest(reset=reset)
     print(f"\nDone. {result.document_count} documents indexed.")

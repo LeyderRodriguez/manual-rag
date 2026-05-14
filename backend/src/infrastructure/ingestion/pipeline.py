@@ -45,6 +45,7 @@ def get_embedding_model() -> HuggingFaceEmbedding:
             model_name=EMBEDDING_MODEL,
             query_instruction="query: ",
             text_instruction="passage: ",
+            embed_batch_size=64,
         )
     return _embedding_model
 

@@ -92,7 +92,7 @@ export async function listManufacturers() {
 export async function inferMetadata(file: File) {
   const form = new FormData()
   form.append('file', file)
-  const { data } = await api.post<InferResponse>('/documents/infer', form)
+  const { data } = await api.post<InferResponse>('/documents/infer', form, { timeout: 120_000 })
   return data
 }
 
@@ -107,7 +107,7 @@ export async function confirmDocument(payload: {
   const { data } = await api.post<ConfirmResponse>(
     '/documents/confirm',
     payload,
-    { timeout: 120_000 },
+    { timeout: 300_000 },
   )
   return data
 }

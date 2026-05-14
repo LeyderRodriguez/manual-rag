@@ -25,7 +25,7 @@ from src.infrastructure.query.prompts import PERMISSIVE, STRICT
 DEFAULT_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
 _TEMPERATURE = 0.1
 _MAX_TOKENS = 1024
-_RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+_RERANKER_MODEL = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 _RERANK_TOP_N = 3
 _RETRIEVE_K = 10  # retrieve more, rerank down to _RERANK_TOP_N
 _SYSTEM_PROMPT = (

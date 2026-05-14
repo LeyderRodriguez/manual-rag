@@ -41,7 +41,8 @@ export default function QueryPage() {
   const ragMutation = useQueryRag()
 
   function handleSubmit() {
-    if (!question.trim()) return
+    if (!question.trim() || ragMutation.isPending) return
+    setResult(null)
     ragMutation.mutate(
       { question, manufacturer: manufacturer || undefined },
       { onSuccess: (data) => setResult(data) },
